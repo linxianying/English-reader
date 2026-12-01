@@ -3105,6 +3105,7 @@
         applyThemeAndTypography();
 
         // Restore exact visual position of the anchored sentence
+        ui.scrollSpyLockUntil = Date.now() + 350;
         if (anchorEl) {
           const newTop = anchorEl.getBoundingClientRect().top - scrollRect.top;
           const delta = newTop - anchorOffset;
@@ -3115,27 +3116,61 @@
       }
 
       /* ---------------------------------------------------------
-         10. SENTENCE SELECTION, NAVIGATION & MOBILE BOTTOM SHEET
+         10. SENTENCE SELECTION, SCROLL-FOLLOW FOCUS & BOTTOM SHEET
          --------------------------------------------------------- */
       function selectSentence(sentenceId, options = {}) {
-        const { scrollIntoView = false, openMobileSheet = false } = options;
+        const {
+          scrollIntoView = false,
+          openMobileSheet = false,
+          fromScroll = false,
+          markStudied = !fromScroll
+        } = options;
+
         const sentences = getFlatSentences();
         if (!sentences.some(s => s.id === sentenceId)) return;
 
         const changed = state.progress.sentenceId !== sentenceId;
         state.progress.sentenceId = sentenceId;
 
+        if (!fromScroll) {
+          ui.scrollSpyLockUntil = Date.now() + (scrollIntoView ? 780 : 450);
+        }
+
         if (changed) {
-          stopSpeech();
+          if (!fromScroll) stopSpeech();
           ui.translationRevealed = false;
         }
 
-        // Automatically mark as studied when user actively inspects
         const book = getCurrentBook();
         const chapter = getCurrentChapter();
-        state.progress.studiedSentences[getSentenceStudyKey(book.id, chapter.id, sentenceId)] = true;
+        const studyKey = getSentenceStudyKey(book.id, chapter.id, sentenceId);
 
-        saveState();
+        if (ui.lingerTimer) {
+          clearTimeout(ui.lingerTimer);
+          ui.lingerTimer = null;
+        }
+
+        if (markStudied) {
+          state.progress.studiedSentences[studyKey] = true;
+        } else if (fromScroll && !state.progress.studiedSentences[studyKey]) {
+          // Mark sentence as read automatically after lingering on it for 1.6s
+          ui.lingerTimer = setTimeout(() => {
+            if (state.progress.sentenceId === sentenceId) {
+              state.progress.studiedSentences[studyKey] = true;
+              saveState();
+              updateProgressIndicators();
+              renderWorkbench();
+            }
+          }, 1600);
+        }
+
+        if (fromScroll) {
+          if (ui.scrollSaveTimer) clearTimeout(ui.scrollSaveTimer);
+          ui.scrollSaveTimer = setTimeout(saveState, 300);
+        } else {
+          saveState();
+        }
+
         updateSentenceHighlightInDOM();
         updateProgressIndicators();
         renderWorkbench();
@@ -3147,6 +3182,48 @@
 
         if (openMobileSheet && window.innerWidth < 1024) {
           openMobileBottomSheet();
+        }
+      }
+
+      function syncReadingFocusOnScroll() {
+        if (Date.now() < (ui.scrollSpyLockUntil || 0)) return;
+        if (ui.isSpeaking || ui.xrayEnabled || ui.mobileSheetOpen || ui.popoverOpen) return;
+
+        const scrollEl = document.getElementById('reader-scroll');
+        if (!scrollEl) return;
+        const sentenceEls = Array.from(document.querySelectorAll('.sentence-unit'));
+        if (!sentenceEls.length) return;
+
+        const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
+        let targetEl = null;
+
+        if (scrollEl.scrollTop <= 16) {
+          targetEl = sentenceEls[0];
+        } else if (maxScroll > 20 && scrollEl.scrollTop >= maxScroll - 24) {
+          targetEl = sentenceEls[sentenceEls.length - 1];
+        } else {
+          const scrollRect = scrollEl.getBoundingClientRect();
+          const focusY = scrollRect.top + scrollRect.height * 0.34;
+          let bestDist = Infinity;
+
+          for (const el of sentenceEls) {
+            const r = el.getBoundingClientRect();
+            if (r.height === 0) continue;
+            if (r.top <= focusY && r.bottom >= focusY) {
+              targetEl = el;
+              break;
+            }
+            const mid = (r.top + r.bottom) / 2;
+            const dist = Math.abs(mid - focusY);
+            if (dist < bestDist) {
+              bestDist = dist;
+              targetEl = el;
+            }
+          }
+        }
+
+        if (targetEl && targetEl.dataset.sentenceId && targetEl.dataset.sentenceId !== state.progress.sentenceId) {
+          selectSentence(targetEl.dataset.sentenceId, { fromScroll: true, markStudied: false });
         }
       }
 
@@ -3283,10 +3360,12 @@
         saveState();
         renderReader();
         renderWorkbench();
+        ui.scrollSpyLockUntil = Date.now() + 750;
         document.getElementById('reader-scroll').scrollTop = 0;
 
         if (targetSentenceId) {
           setTimeout(() => {
+            ui.scrollSpyLockUntil = Date.now() + 750;
             const el = document.querySelector(`.sentence-unit[data-sentence-id="${CSS.escape(targetSentenceId)}"]`);
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }, 80);
@@ -3697,8 +3776,8 @@
           if (token) {
             e.stopPropagation();
             const sentId = token.dataset.sentenceId;
-            // On desktop, gently sync workbench to this sentence while keeping popover open
-            if (window.innerWidth >= 1024 && state.progress.sentenceId !== sentId) {
+            // Always move highlight to whichever sentence the user taps (mobile & desktop)
+            if (state.progress.sentenceId !== sentId) {
               selectSentence(sentId, { openMobileSheet: false });
             }
             openWordPopoverForToken(token, sentId, token.dataset.tokenType, token.dataset.tokenKey);
@@ -3717,7 +3796,7 @@
           e.stopPropagation();
         });
 
-        // Close popover on outside click or intentional reader scroll (>12px)
+        // Close popover on outside click or intentional reader scroll (>12px), and follow reading focus
         document.addEventListener('click', e => {
           if (!ui.popoverOpen) return;
           const pop = document.getElementById('word-popover');
@@ -3726,9 +3805,14 @@
           }
         });
         document.getElementById('reader-scroll').addEventListener('scroll', e => {
-          if (!ui.popoverOpen) return;
-          if (Math.abs((e.target.scrollTop || 0) - (ui.popoverScrollTop || 0)) > 12) {
+          if (ui.popoverOpen && Math.abs((e.target.scrollTop || 0) - (ui.popoverScrollTop || 0)) > 12) {
             closeWordPopover();
+          }
+          if (!ui.scrollSpyRaf) {
+            ui.scrollSpyRaf = requestAnimationFrame(() => {
+              ui.scrollSpyRaf = null;
+              syncReadingFocusOnScroll();
+            });
           }
         }, { passive: true });
 
@@ -3936,6 +4020,16 @@
         bindEvents();
         startStudyTimer();
         refreshIcons();
+
+        // Resume at the user's last-read sentence if past sentence 1
+        const sents = getFlatSentences();
+        if (sents.length > 1 && state.progress.sentenceId && state.progress.sentenceId !== sents[0].id) {
+          ui.scrollSpyLockUntil = Date.now() + 650;
+          requestAnimationFrame(() => {
+            const el = document.querySelector(`.sentence-unit[data-sentence-id="${CSS.escape(state.progress.sentenceId)}"]`);
+            if (el) el.scrollIntoView({ behavior: 'auto', block: 'center' });
+          });
+        }
       }
 
       if (document.readyState === 'loading') {
