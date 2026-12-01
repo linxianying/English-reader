@@ -1637,7 +1637,7 @@
          6. SENTENCE TOKENIZER (PHRASES + VOCAB + X-RAY ROLES)
          --------------------------------------------------------- */
       function isWordChar(ch) {
-        return !!ch && /[A-Za-z0-9'’-]/.test(ch);
+        return !!ch && /[A-Za-z0-9]/.test(ch);
       }
 
       function computeXrayRoleMap(en, xrayList) {
@@ -2165,47 +2165,370 @@
       }
 
       /* ---------------------------------------------------------
-         8. WORD / PHRASE POPOVER
+         8. WORD / PHRASE POPOVER (BUILT-IN DICT + LIVE AUTO-TRANSLATE)
          --------------------------------------------------------- */
+      const DICT_CACHE_KEY = 'lexifolio_dict_cache_v1';
+
+      // Complete offline dictionary for every base/content word in the built-in chapter
+      const BUILT_IN_DICT = {
+        'a': { pos: 'art.', ipa: '/ə/', meaning: '一个；某一' },
+        'again': { pos: 'adv.', ipa: '/əˈɡen/', meaning: '再次；回报地；再一次' },
+        'all': { pos: 'det.', ipa: '/ɔːl/', meaning: '整个；全部的' },
+        'almost': { pos: 'adv.', ipa: '/ˈɔːl.məʊst/', meaning: '几乎；差不多' },
+        'an': { pos: 'art.', ipa: '/æn/', meaning: '一个（元音前）' },
+        'and': { pos: 'conj.', ipa: '/ænd/', meaning: '和；并且；而' },
+        'announced': { lemma: 'announce', pos: 'v.', ipa: '/əˈnaʊnst/', meaning: '报出；宣告；通告' },
+        'are': { lemma: 'be', pos: 'v.', ipa: '/ɑːr/', meaning: '是（be 动词复数现在式）' },
+        'as': { pos: 'conj.', ipa: '/æz/', meaning: '当……时；如同；正如' },
+        'aspect': { pos: 'n.', ipa: '/ˈæs.pekt/', meaning: '外貌；容貌神态；方面' },
+        'be': { pos: 'v.', ipa: '/biː/', meaning: '是；存在；成为' },
+        'because': { pos: 'conj.', ipa: '/bɪˈkɒz/', meaning: '因为；由于' },
+        'believe': { pos: 'v.', ipa: '/bɪˈliːv/', meaning: '相信；认为' },
+        'between': { pos: 'prep.', ipa: '/bɪˈtwiːn/', meaning: '在……之间；共同分享' },
+        'black': { pos: 'adj.', ipa: '/blæk/', meaning: '黑色的；深黑的' },
+        'brows': { lemma: 'brow', pos: 'n.', ipa: '/braʊz/', meaning: '眉毛；眉骨；额头' },
+        'by': { pos: 'prep.', ipa: '/baɪ/', meaning: '凭借；通过；在……旁' },
+        'chord': { pos: 'n.', ipa: '/kɔːrd/', meaning: '心弦；琴弦；和弦' },
+        'comfortable': { pos: 'adj.', ipa: '/ˈkʌm.fə.tə.bəl/', meaning: '舒适的；安稳舒心的' },
+        'completely': { pos: 'adv.', ipa: '/kəmˈpliːt.li/', meaning: '完全地；彻底地' },
+        'could': { lemma: 'can', pos: 'modal v.', ipa: '/kʊd/', meaning: '能够；可能（can 过去式/虚拟）' },
+        'country': { pos: 'n.', ipa: '/ˈkʌn.tri/', meaning: '乡村；乡野；地区；国家' },
+        'cover': { pos: 'n.', ipa: '/ˈkʌv.ər/', meaning: '掩护；遮蔽；伪装' },
+        'dark-skinned': { pos: 'adj.', ipa: '/ˌdɑːrkˈskɪnd/', meaning: '肤色黝黑的；深色皮肤的' },
+        'dear': { pos: 'adj.', ipa: '/dɪər/', meaning: '亲爱的；敬爱的' },
+        'degree': { pos: 'n.', ipa: '/dɪˈɡriː/', meaning: '程度；几分；等级' },
+        'displays': { lemma: 'display', pos: 'n.', ipa: '/dɪˈspleɪz/', meaning: '表露；展示；显摆' },
+        'divide': { pos: 'v.', ipa: '/dɪˈvaɪd/', meaning: '平分；瓜分；划分' },
+        'do': { pos: 'aux. v.', ipa: '/duː/', meaning: '做；助动词（构成否定或疑问）' },
+        'dress': { pos: 'n.', ipa: '/dres/', meaning: '衣着；穿着打扮' },
+        'england': { pos: 'n.', ipa: '/ˈɪŋ.ɡlənd/', meaning: '英格兰；英国' },
+        'entirely': { pos: 'adv.', ipa: '/ɪnˈtaɪə.li/', meaning: '完全地；截然地' },
+        'equally': { pos: 'adv.', ipa: '/ˈiː.kwə.li/', meaning: '同样地；均等地' },
+        'eyes': { lemma: 'eye', pos: 'n.', ipa: '/aɪz/', meaning: '眼睛；目光' },
+        'fast': { pos: 'adv.', ipa: '/fɑːst/', meaning: '快地；迅速地；过头地' },
+        'feeling': { pos: 'n.', ipa: '/ˈfiː.lɪŋ/', meaning: '情感；感情；感受' },
+        'fellow': { pos: 'n.', ipa: '/ˈfel.əʊ/', meaning: '家伙；汉子；同伴' },
+        'figure': { pos: 'n.', ipa: '/ˈfɪɡ.ər/', meaning: '身材；体态；轮廓' },
+        'fingers': { lemma: 'finger', pos: 'n.', ipa: '/ˈfɪŋ.ɡərz/', meaning: '手指' },
+        'fixed': { lemma: 'fix', pos: 'v.', ipa: '/fɪkst/', meaning: '选定；固定（fix 过去分词）' },
+        'for': { pos: 'prep.', ipa: '/fɔːr/', meaning: '为了；对于；因为' },
+        'from': { pos: 'prep.', ipa: '/frɒm/', meaning: '从；来自；源于' },
+        'further': { pos: 'adv.', ipa: '/ˈfɜːr.ðər/', meaning: '更深地；进一步地' },
+        'gentleman': { pos: 'n.', ipa: '/ˈdʒen.təl.mən/', meaning: '绅士；有教养的男士' },
+        'gipsy': { lemma: 'gypsy', pos: 'n.', ipa: '/ˈdʒɪp.si/', meaning: '吉普赛人；流浪者（英式旧拼写）' },
+        'hand': { pos: 'n.', ipa: '/hænd/', meaning: '手；手掌' },
+        'handsome': { pos: 'adj.', ipa: '/ˈhæn.səm/', meaning: '英俊的；相貌堂堂的' },
+        'has': { lemma: 'have', pos: 'v.', ipa: '/hæz/', meaning: '拥有；具有（have 三单）' },
+        'hate': { pos: 'v.', ipa: '/heɪt/', meaning: '憎恨；痛恨' },
+        'hated': { lemma: 'hate', pos: 'v.', ipa: '/ˈheɪ.tɪd/', meaning: '被憎恨；恨（hate 过去分词）' },
+        'have': { pos: 'v.', ipa: '/hæv/', meaning: '拥有；已经（助动词）' },
+        'he': { pos: 'pron.', ipa: '/hiː/', meaning: '他' },
+        "he'll": { lemma: 'he will', pos: 'abbr.', ipa: '/hiːl/', meaning: '他会；他总是会（he will 缩写）' },
+        'heart': { pos: 'n.', ipa: '/hɑːrt/', meaning: '心；内心；心肠' },
+        'heathcliff': { pos: 'n.', ipa: '/ˈhiːθ.klɪf/', meaning: '希斯克利夫（《呼啸山庄》男主角）' },
+        'heaven': { pos: 'n.', ipa: '/ˈhev.ən/', meaning: '天堂；极乐之地' },
+        'him': { pos: 'pron.', ipa: '/hɪm/', meaning: '他（宾格）' },
+        'his': { pos: 'det.', ipa: '/hɪz/', meaning: '他的' },
+        'home': { pos: 'n.', ipa: '/həʊm/', meaning: '家；家园；归宿' },
+        'hope': { pos: 'v.', ipa: '/həʊp/', meaning: '希望；但愿' },
+        'how': { pos: 'adv.', ipa: '/haʊ/', meaning: '多么；怎样；如何' },
+        'i': { pos: 'pron.', ipa: '/aɪ/', meaning: '我' },
+        "i'm": { lemma: 'I am', pos: 'abbr.', ipa: '/aɪm/', meaning: '我是；我正在（I am 缩写）' },
+        'imagined': { lemma: 'imagine', pos: 'v.', ipa: '/ɪˈmædʒ.ɪnd/', meaning: '想象；料想到' },
+        'in': { pos: 'prep.', ipa: '/ɪn/', meaning: '在……里；在……方面' },
+        'instinct': { pos: 'n.', ipa: '/ˈɪn.stɪŋkt/', meaning: '直觉；本能（by instinct 凭直觉）' },
+        'is': { lemma: 'be', pos: 'v.', ipa: '/ɪz/', meaning: '是（be 动词三单现在式）' },
+        'it': { pos: 'pron.', ipa: '/ɪt/', meaning: '它；形式主语/宾语' },
+        'just': { pos: 'adv.', ipa: '/dʒʌst/', meaning: '刚刚；恰好；只是' },
+        'keeping': { lemma: 'keep', pos: 'v.', ipa: '/ˈkiː.pɪŋ/', meaning: '保持；缩开；藏起' },
+        'kindliness': { pos: 'n.', ipa: '/ˈkaɪnd.li.nəs/', meaning: '和善；温情；亲切友爱' },
+        'know': { pos: 'v.', ipa: '/nəʊ/', meaning: '知道；了解；笃信' },
+        'last': { pos: 'adj.', ipa: '/lɑːst/', meaning: '上一个的；去年的；最后的' },
+        'let': { pos: 'v.', ipa: '/let/', meaning: '让；允许（Let me hope 但愿我……）' },
+        'little': { pos: 'adv.', ipa: '/ˈlɪt.əl/', meaning: '几乎不；丝毫不（否定副词用法）' },
+        'looking': { lemma: 'look', pos: 'v.', ipa: '/ˈlʊk.ɪŋ/', meaning: '看起来；显得' },
+        'love': { pos: 'v.', ipa: '/lʌv/', meaning: '爱；热爱' },
+        'loved': { lemma: 'love', pos: 'v.', ipa: '/lʌvd/', meaning: '被爱；爱（love 过去分词）' },
+        'manners': { lemma: 'manner', pos: 'n.', ipa: '/ˈmæn.ərz/', meaning: '举止；礼仪；风度' },
+        'many': { pos: 'det.', ipa: '/ˈmen.i/', meaning: '许多的' },
+        'may': { pos: 'modal v.', ipa: '/meɪ/', meaning: '也许；可能' },
+        'me': { pos: 'pron.', ipa: '/miː/', meaning: '我（宾格）' },
+        'meets': { lemma: 'meet', pos: 'v.', ipa: '/miːts/', meaning: '遇见；结识' },
+        'might': { pos: 'modal v.', ipa: '/maɪt/', meaning: '可能会；或许会' },
+        'mother': { pos: 'n.', ipa: '/ˈmʌð.ər/', meaning: '母亲；妈妈' },
+        'mr': { pos: 'n.', ipa: '/ˈmɪs.tər/', meaning: '先生（Mister 缩写）' },
+        'much': { pos: 'adv.', ipa: '/mʌtʃ/', meaning: '非常；同样地（as much ... as）' },
+        'mutual': { pos: 'adj.', ipa: '/ˈmjuː.tʃu.əl/', meaning: '相互的；彼此的' },
+        'my': { pos: 'det.', ipa: '/maɪ/', meaning: '我的' },
+        'myself': { pos: 'pron.', ipa: '/maɪˈself/', meaning: '我自己' },
+        'name': { pos: 'n.', ipa: '/neɪm/', meaning: '名字；姓名' },
+        'neighbour': { lemma: 'neighbor', pos: 'n.', ipa: '/ˈneɪ.bər/', meaning: '邻居（英式拼写）' },
+        'never': { pos: 'adv.', ipa: '/ˈnev.ər/', meaning: '永不；从未' },
+        'no': { pos: 'interj.', ipa: '/nəʊ/', meaning: '不；不对（自我打断）' },
+        'not': { pos: 'adv.', ipa: '/nɒt/', meaning: '不；并非' },
+        'nothing': { pos: 'pron.', ipa: '/ˈnʌθ.ɪŋ/', meaning: '什么也没有；绝非' },
+        'of': { pos: 'prep.', ipa: '/ɒv/', meaning: '……的；关于' },
+        'on': { pos: 'prep.', ipa: '/ɒn/', meaning: '在……上；加诸于……' },
+        'one': { pos: 'pron.', ipa: '/wʌn/', meaning: '一个（替代前文单数可数名词）' },
+        'only': { pos: 'adv.', ipa: '/ˈəʊn.li/', meaning: '仅仅；就在（only last summer 就在去年夏天）' },
+        'or': { pos: 'conj.', ipa: '/ɔːr/', meaning: '或者；还是' },
+        'out': { pos: 'adv.', ipa: '/aʊt/', meaning: '在外；离开；出来' },
+        'own': { pos: 'adj.', ipa: '/əʊn/', meaning: '自己的；亲身的' },
+        'pair': { pos: 'n.', ipa: '/peər/', meaning: '一对；搭档；拍档' },
+        'people': { pos: 'n.', ipa: '/ˈpiː.pəl/', meaning: '人们；世人' },
+        'perfect': { pos: 'adj.', ipa: '/ˈpɜːr.fɪkt/', meaning: '完美的；十足的；彻底的' },
+        'perfectly': { pos: 'adv.', ipa: '/ˈpɜːr.fɪkt.li/', meaning: '完全地；彻底地' },
+        'perhaps': { pos: 'adv.', ipa: '/pəˈhæps/', meaning: '也许；或许' },
+        'possibly': { pos: 'adv.', ipa: '/ˈpɒs.ə.bli/', meaning: '可能；也许' },
+        'pride': { pos: 'n.', ipa: '/praɪd/', meaning: '傲慢；自尊；骄傲' },
+        'proved': { lemma: 'prove', pos: 'v.', ipa: '/pruːvd/', meaning: '证明；证实' },
+        'rather': { pos: 'adv.', ipa: '/ˈrɑː.ðər/', meaning: '相当；颇为；略显' },
+        'reasons': { lemma: 'reason', pos: 'n.', ipa: '/ˈriː.zənz/', meaning: '原因；理由' },
+        'removed': { lemma: 'remove', pos: 'adj.', ipa: '/rɪˈmuːvd/', meaning: '远离的；隔绝的' },
+        'returned': { lemma: 'return', pos: 'v.', ipa: '/rɪˈtɜːrnd/', meaning: '返回；归来' },
+        'rode': { lemma: 'ride', pos: 'v.', ipa: '/rəʊd/', meaning: '骑马而来（ride 过去式）' },
+        'running': { lemma: 'run', pos: 'v.', ipa: '/ˈrʌn.ɪŋ/', meaning: '奔跑；信马由缰地说（run on）' },
+        'say': { pos: 'v.', ipa: '/seɪ/', meaning: '说；常说' },
+        'shall': { pos: 'modal v.', ipa: '/ʃæl/', meaning: '将要（英式第一人称将来时）' },
+        'sheltered': { lemma: 'shelter', pos: 'v.', ipa: '/ˈʃel.tərd/', meaning: '庇护；躲藏；退缩' },
+        'should': { pos: 'modal v.', ipa: '/ʃʊd/', meaning: '将会（英式第一人称过去将来时）；应该' },
+        'so': { pos: 'adv.', ipa: '/səʊ/', meaning: '如此；那么' },
+        'society': { pos: 'n.', ipa: '/səˈsaɪ.ə.ti/', meaning: '社交界；世俗社会；尘嚣' },
+        'some': { pos: 'det.', ipa: '/sʌm/', meaning: '一些；某些' },
+        'sort': { pos: 'n.', ipa: '/sɔːrt/', meaning: '种类；这类事' },
+        'springs': { lemma: 'spring', pos: 'v.', ipa: '/sprɪŋz/', meaning: '源于；涌出（spring from）' },
+        'still': { pos: 'adv.', ipa: '/stɪl/', meaning: '更加；依然（修饰比较级 further）' },
+        'such': { pos: 'det.', ipa: '/sʌtʃ/', meaning: '如此的；这样的' },
+        'suitable': { pos: 'adj.', ipa: '/ˈsuː.tə.bəl/', meaning: '合适的；相配的' },
+        'summer': { pos: 'n.', ipa: '/ˈsʌm.ər/', meaning: '夏天；夏季' },
+        'suspect': { pos: 'v.', ipa: '/səˈspekt/', meaning: '怀疑；猜想（suspect sb. of sth.）' },
+        'tells': { lemma: 'tell', pos: 'v.', ipa: '/telz/', meaning: '告诉；表明' },
+        'that': { pos: 'conj./pron.', ipa: '/ðæt/', meaning: '那个；引导定语/宾语从句' },
+        'the': { pos: 'art.', ipa: '/ðə/', meaning: '这；那（定冠词）' },
+        'their': { pos: 'det.', ipa: '/ðeər/', meaning: '他们的；它们的' },
+        'themselves': { pos: 'pron.', ipa: '/ðəmˈselvz/', meaning: '他们自己；它们自己' },
+        'those': { pos: 'pron.', ipa: '/ðəʊz/', meaning: '那些（替代前文复数名词）' },
+        'to': { pos: 'prep.', ipa: '/tuː/', meaning: '向；到；对于；不定式符号' },
+        'too': { pos: 'adv.', ipa: '/tuː/', meaning: '太；过于' },
+        'towards': { pos: 'prep.', ipa: '/təˈwɔːrdz/', meaning: '朝向；对……' },
+        'troubled': { lemma: 'trouble', pos: 'adj.', ipa: '/ˈtrʌb.əld/', meaning: '受打扰的；烦恼的' },
+        'under': { pos: 'prep.', ipa: '/ˈʌn.dər/', meaning: '在……之下' },
+        'up': { pos: 'adv.', ipa: '/ʌp/', meaning: '向前；靠近（ride up 骑马上前）' },
+        'us': { pos: 'pron.', ipa: '/ʌs/', meaning: '我们（宾格）' },
+        'used': { lemma: 'use', pos: 'v.', ipa: '/juːst/', meaning: '过去常常（used to）；使用' },
+        'visit': { pos: 'n.', ipa: '/ˈvɪz.ɪt/', meaning: '拜访；访问' },
+        'warmed': { lemma: 'warm', pos: 'v.', ipa: '/wɔːrmd/', meaning: '变暖；渐生好感（warm towards）' },
+        'way': { pos: 'n.', ipa: '/weɪ/', meaning: '路；方式（out of the way 避开）' },
+        'when': { pos: 'conj.', ipa: '/wen/', meaning: '当……时候' },
+        'which': { pos: 'pron.', ipa: '/wɪtʃ/', meaning: '哪一个；引导定语从句' },
+        'with': { pos: 'prep.', ipa: '/wɪð/', meaning: '带着；和；伴随' },
+        'withdraw': { pos: 'v.', ipa: '/wɪðˈdrɔː/', meaning: '撤回；缩回；退缩' },
+        'within': { pos: 'adv./prep.', ipa: '/wɪðˈɪn/', meaning: '在内心深处；在……之内' },
+        'yet': { pos: 'conj.', ipa: '/jet/', meaning: '然而；但是；却' }
+      };
+
+      function loadDictCache() {
+        try {
+          return JSON.parse(localStorage.getItem(DICT_CACHE_KEY) || '{}') || {};
+        } catch (_) { return {}; }
+      }
+
+      function saveDictCache(cacheObj) {
+        try {
+          localStorage.setItem(DICT_CACHE_KEY, JSON.stringify(cacheObj));
+        } catch (_) {}
+      }
+
+      let dictCache = loadDictCache();
+
+      async function fetchWithTimeout(url, timeoutMs = 4500) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          return await fetch(url, { signal: controller.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function fetchLiveWordTranslation(rawWord) {
+        const cleanWord = String(rawWord || '').trim().replace(/[’']s$/i, '');
+        const key = cleanWord.toLowerCase();
+        if (!key) return null;
+        if (dictCache[key]) return dictCache[key];
+
+        // Parallel lookup: Chinese translation (Google Translate gtx -> MyMemory fallback) + English IPA/POS (Free Dictionary API)
+        const zhPromise = (async () => {
+          // 1. Try Google Translate public gtx endpoint (rich Chinese dictionary entries + POS)
+          try {
+            const res = await fetchWithTimeout(
+              `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&dt=bd&q=${encodeURIComponent(cleanWord)}`,
+              3800
+            );
+            if (res.ok) {
+              const data = await res.json();
+              const directZh = Array.isArray(data?.[0]) ? data[0].map(p => p[0]).join('').trim() : '';
+              const dictEntries = [];
+              let detectedPos = '';
+              if (Array.isArray(data?.[1])) {
+                data[1].forEach(group => {
+                  const pos = group[0] || '';
+                  const terms = Array.isArray(group[1]) ? group[1].slice(0, 4).join('；') : '';
+                  if (pos && terms) {
+                    if (!detectedPos) detectedPos = pos;
+                    dictEntries.push(`${pos}: ${terms}`);
+                  }
+                });
+              }
+              if (directZh || dictEntries.length) {
+                return {
+                  meaning: directZh || dictEntries[0],
+                  pos: detectedPos,
+                  note: dictEntries.length ? `词典多义：${dictEntries.join(' ｜ ')}` : ''
+                };
+              }
+            }
+          } catch (_) {}
+
+          // 2. Fallback to MyMemory Translation API (CORS enabled globally)
+          try {
+            const res = await fetchWithTimeout(
+              `https://api.mymemory.translated.net/get?q=${encodeURIComponent(cleanWord)}&langpair=en|zh-CN`,
+              4500
+            );
+            if (res.ok) {
+              const data = await res.json();
+              const zh = (data?.responseData?.translatedText || '').trim();
+              if (zh && zh.toLowerCase() !== key) {
+                return { meaning: zh, pos: '', note: '' };
+              }
+            }
+          } catch (_) {}
+
+          return null;
+        })();
+
+        const dictPromise = (async () => {
+          try {
+            const res = await fetchWithTimeout(
+              `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`,
+              4000
+            );
+            if (!res.ok) return null;
+            const arr = await res.json();
+            const entry = Array.isArray(arr) ? arr[0] : null;
+            if (!entry) return null;
+            const ipa = entry.phonetic || (entry.phonetics || []).find(p => p.text)?.text || '';
+            const firstMeaning = (entry.meanings || [])[0];
+            const pos = firstMeaning?.partOfSpeech || '';
+            const enDef = firstMeaning?.definitions?.[0]?.definition || '';
+            return { lemma: entry.word || cleanWord, ipa, pos, enDef };
+          } catch (_) {
+            return null;
+          }
+        })();
+
+        const [zhRes, dictRes] = await Promise.all([zhPromise, dictPromise]);
+        if (!zhRes && !dictRes) return null;
+
+        const merged = {
+          text: rawWord,
+          lemma: dictRes?.lemma || key,
+          ipa: dictRes?.ipa || '',
+          pos: dictRes?.pos || zhRes?.pos || 'word',
+          level: 'core',
+          cefr: '',
+          meaning: zhRes?.meaning || (dictRes?.enDef ? `EN: ${dictRes.enDef}` : ''),
+          note: [zhRes?.note, dictRes?.enDef ? `英英释义：${dictRes.enDef}` : ''].filter(Boolean).join('\n'),
+          isPhrase: false,
+          isLiveLookup: true
+        };
+
+        if (merged.meaning) {
+          dictCache[key] = merged;
+          saveDictCache(dictCache);
+        }
+        return merged;
+      }
+
       function lookupTokenInfo(sentence, tokenType, tokenKey) {
-        const keyLower = tokenKey.toLowerCase();
+        const keyLower = tokenKey.toLowerCase().replace(/[’‘]/g, "'");
+        const baseKey = keyLower.replace(/'s$/, '');
+
         if (tokenType === 'phrase') {
           const found = (sentence.phrases || []).find(p => (p.text || '').toLowerCase() === keyLower);
           if (found) return { ...found, isPhrase: true };
         }
         if (tokenType === 'vocab') {
-          const found = (sentence.vocab || []).find(v => (v.text || '').toLowerCase() === keyLower);
+          const found = (sentence.vocab || []).find(v => (v.text || '').toLowerCase() === keyLower || (v.text || '').toLowerCase() === baseKey);
           if (found) return { ...found, isPhrase: false };
         }
-        // Fallback: also check vocab/phrases just in case, else construct clean base word entry
-        const anyVocab = (sentence.vocab || []).find(v => (v.text || '').toLowerCase() === keyLower);
-        if (anyVocab) return { ...anyVocab, isPhrase: false };
+        // Check sentence vocab even for plain/possessive clicks
+        const anyVocab = (sentence.vocab || []).find(v => (v.text || '').toLowerCase() === keyLower || (v.text || '').toLowerCase() === baseKey);
+        if (anyVocab) return { ...anyVocab, text: tokenKey, isPhrase: false };
+
+        // Check built-in offline dictionary (instant 0ms)
+        const builtin = BUILT_IN_DICT[keyLower] || BUILT_IN_DICT[baseKey];
+        if (builtin) {
+          return {
+            text: tokenKey,
+            lemma: builtin.lemma || baseKey,
+            ipa: builtin.ipa || '',
+            pos: builtin.pos || 'word',
+            level: 'core',
+            cefr: '',
+            meaning: builtin.meaning,
+            note: builtin.note || '',
+            isPhrase: false
+          };
+        }
+
+        // Check user localStorage dictionary cache (instant 0ms)
+        const cached = dictCache[keyLower] || dictCache[baseKey];
+        if (cached) {
+          return { ...cached, text: tokenKey };
+        }
+
+        // Otherwise mark as needing automatic live online translation
         return {
           text: tokenKey,
-          lemma: tokenKey.toLowerCase(),
+          lemma: baseKey,
           ipa: '',
-          pos: 'word',
+          pos: '',
           level: 'core',
           cefr: '',
-          meaning: '基础常用词（点击下方按钮可发音或加入语境生词本）',
-          note: '该词在当前句中属于常规基础词汇，未特别标注生僻释义；收藏后将自动附带当前英文原句与中文翻译。',
+          meaning: '',
+          note: '',
           isPhrase: false,
-          isPlainFallback: true
+          needsLiveLookup: true
         };
       }
 
-      function openWordPopoverForToken(anchorEl, sentenceId, tokenType, tokenKey) {
-        const sentences = getFlatSentences();
-        const sentence = sentences.find(s => s.id === sentenceId);
-        if (!sentence) return;
+      function positionPopover(popover, anchorRect) {
+        if (!anchorRect) return;
+        const popRect = popover.getBoundingClientRect();
+        const margin = 12;
 
-        const info = lookupTokenInfo(sentence, tokenType, tokenKey);
+        let top = anchorRect.bottom + 8;
+        if (top + popRect.height > window.innerHeight - margin) {
+          top = Math.max(margin, anchorRect.top - popRect.height - 8);
+        }
+        let left = anchorRect.left + anchorRect.width / 2 - popRect.width / 2;
+        left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
+
+        popover.style.top = `${top}px`;
+        popover.style.left = `${left}px`;
+      }
+
+      function renderPopoverCard(popover, info, sentence, anchorRect, sentenceId, tokenType, tokenKey) {
         const saved = isWordSaved(info.lemma || info.text);
-        const popover = document.getElementById('word-popover');
-
         const levelLabel = info.isPhrase
           ? '固定短语'
-          : (info.level === 'rare' ? '生僻词 Rare' : (info.level === 'advanced' ? '核心进阶 Advanced' : '基础词'));
+          : (info.level === 'rare' ? '生僻词 Rare' : (info.level === 'advanced' ? '核心进阶 Advanced' : (info.isLiveLookup ? '在线词典' : '基础词')));
+
+        const meaningHTML = info.needsLiveLookup
+          ? `<div class="flex items-center gap-2 text-xs theme-ink-muted py-1"><span class="inline-block w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin"></span><span>正在自动查询中文释义与音标...</span></div>`
+          : `<div class="text-sm font-medium theme-ink leading-snug">${escapeHtml(info.meaning || '暂未查到释义（可结合所在句语境查看）')}</div>`;
 
         popover.innerHTML = `
           <div class="flex items-start justify-between gap-2 mb-2">
@@ -2225,7 +2548,6 @@
             </button>
           </div>
 
-          <!-- Pronunciation US / UK -->
           <div class="flex items-center gap-1.5 mb-3">
             <button id="btn-pop-speak-us" class="px-2.5 py-1 rounded-lg theme-bg-panel border theme-border text-[11px] font-medium theme-ink-secondary btn-accent-hover flex items-center gap-1">
               <i data-lucide="volume-2" class="w-3 h-3"></i>
@@ -2237,19 +2559,17 @@
             </button>
           </div>
 
-          <!-- Contextual Meaning -->
           <div class="mb-2.5">
             <div class="text-[11px] theme-ink-muted mb-0.5">当前语境释义</div>
-            <div class="text-sm font-medium theme-ink leading-snug">${escapeHtml(info.meaning)}</div>
+            ${meaningHTML}
           </div>
 
           ${info.note ? `
-            <div class="p-2.5 rounded-lg theme-bg-panel text-xs theme-ink-secondary leading-relaxed mb-3">
+            <div class="p-2.5 rounded-lg theme-bg-panel text-xs theme-ink-secondary leading-relaxed mb-3 whitespace-pre-line">
               ${escapeHtml(info.note)}
             </div>
           ` : ''}
 
-          <!-- Actions -->
           <div class="flex items-center justify-between gap-2 pt-2 border-t theme-border">
             <button id="btn-pop-toggle-save" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${saved ? 'theme-accent-soft' : 'theme-accent-bg hover:opacity-95'}">
               <i data-lucide="${saved ? 'bookmark-check' : 'bookmark-plus'}" class="w-3.5 h-3.5"></i>
@@ -2261,37 +2581,17 @@
           </div>
         `;
 
-        // Position Popover cleanly inside viewport
         popover.classList.remove('is-hidden');
         ui.popoverOpen = true;
         refreshIcons();
+        positionPopover(popover, anchorRect);
 
-        const rect = anchorEl.getBoundingClientRect();
-        const popRect = popover.getBoundingClientRect();
-        const margin = 12;
-
-        let top = rect.bottom + 8;
-        if (top + popRect.height > window.innerHeight - margin) {
-          top = Math.max(margin, rect.top - popRect.height - 8);
-        }
-        let left = rect.left + rect.width / 2 - popRect.width / 2;
-        left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
-
-        popover.style.top = `${top}px`;
-        popover.style.left = `${left}px`;
-
-        // Bind Popover Events
         document.getElementById('btn-close-popover').addEventListener('click', closeWordPopover);
-        document.getElementById('btn-pop-speak-us').addEventListener('click', () => {
-          speakText(info.text, { accent: 'en-US', rate: 0.95 });
-        });
-        document.getElementById('btn-pop-speak-uk').addEventListener('click', () => {
-          speakText(info.text, { accent: 'en-GB', rate: 0.95 });
-        });
+        document.getElementById('btn-pop-speak-us').addEventListener('click', () => speakText(info.text, { accent: 'en-US', rate: 0.95 }));
+        document.getElementById('btn-pop-speak-uk').addEventListener('click', () => speakText(info.text, { accent: 'en-GB', rate: 0.95 }));
         document.getElementById('btn-pop-toggle-save').addEventListener('click', () => {
           toggleSaveVocab(info, sentence);
-          // Re-render popover button state immediately
-          openWordPopoverForToken(anchorEl, sentenceId, tokenType, tokenKey);
+          renderPopoverCard(popover, info, sentence, anchorRect, sentenceId, tokenType, tokenKey);
         });
         document.getElementById('btn-pop-inspect-sentence').addEventListener('click', () => {
           closeWordPopover();
@@ -2299,10 +2599,39 @@
         });
       }
 
+      function openWordPopoverForToken(anchorEl, sentenceId, tokenType, tokenKey) {
+        const sentences = getFlatSentences();
+        const sentence = sentences.find(s => s.id === sentenceId);
+        if (!sentence) return;
+
+        const popover = document.getElementById('word-popover');
+        const anchorRect = anchorEl.getBoundingClientRect();
+        const readerScroll = document.getElementById('reader-scroll');
+        ui.popoverScrollTop = readerScroll ? readerScroll.scrollTop : 0;
+        const reqId = (ui.popoverReqId = (ui.popoverReqId || 0) + 1);
+
+        const info = lookupTokenInfo(sentence, tokenType, tokenKey);
+        renderPopoverCard(popover, info, sentence, anchorRect, sentenceId, tokenType, tokenKey);
+
+        // Automatically fetch live online translation if not found in local vocab/dict/cache
+        if (info.needsLiveLookup) {
+          fetchLiveWordTranslation(tokenKey).then(liveInfo => {
+            if (!ui.popoverOpen || ui.popoverReqId !== reqId) return;
+            const resolved = liveInfo || {
+              ...info,
+              needsLiveLookup: false,
+              meaning: '离线暂未查到该词（联网后点击将自动翻译，或点右侧查看整句翻译）'
+            };
+            renderPopoverCard(popover, resolved, sentence, anchorRect, sentenceId, tokenType, tokenKey);
+          });
+        }
+      }
+
       function closeWordPopover() {
         const popover = document.getElementById('word-popover');
         popover.classList.add('is-hidden');
         ui.popoverOpen = false;
+        ui.popoverReqId = (ui.popoverReqId || 0) + 1;
       }
 
       function toggleSaveVocab(info, sentence) {
@@ -2976,7 +3305,12 @@
           }
         });
 
-        // Close popover on outside click or reader scroll
+        // Keep clicks inside popover from accidentally closing it (even when buttons re-render)
+        document.getElementById('word-popover').addEventListener('click', e => {
+          e.stopPropagation();
+        });
+
+        // Close popover on outside click or intentional reader scroll (>12px)
         document.addEventListener('click', e => {
           if (!ui.popoverOpen) return;
           const pop = document.getElementById('word-popover');
@@ -2984,8 +3318,11 @@
             closeWordPopover();
           }
         });
-        document.getElementById('reader-scroll').addEventListener('scroll', () => {
-          if (ui.popoverOpen) closeWordPopover();
+        document.getElementById('reader-scroll').addEventListener('scroll', e => {
+          if (!ui.popoverOpen) return;
+          if (Math.abs((e.target.scrollTop || 0) - (ui.popoverScrollTop || 0)) > 12) {
+            closeWordPopover();
+          }
         }, { passive: true });
 
         // Workbench Navigation & Studied Toggle
