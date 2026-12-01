@@ -1,0 +1,3199 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="parchment">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LexiFolio — 英语原版书交互式精读工作台</title>
+  <meta name="description" content="零构建单文件英语原版书交互式精读网页应用：三种阅读模式、词句点选解析、长难句主干透视、语境生词本与 Anki CSV 导出。" />
+
+  <!-- Fonts: Literary Serif + Crisp UI Sans + Editorial Chinese Serif -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* =========================================================
+       THEME TOKENS & TYPOGRAPHY VARIABLES
+       ========================================================= */
+    :root {
+      --reader-font-size: 19px;
+      --reader-line-height: 1.85;
+      --font-serif-en: 'Newsreader', 'Georgia', 'Times New Roman', serif;
+      --font-serif-zh: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    }
+
+    html[data-theme="parchment"] {
+      --bg-page: #FAF8F5;
+      --bg-panel: #F3EFE7;
+      --bg-card: #FFFDF9;
+      --bg-subtle: #ECE6DA;
+      --bg-pill: #E8E1D4;
+      --ink-primary: #24211D;
+      --ink-secondary: #5E574E;
+      --ink-muted: #8B8378;
+      --border-hairline: #E4DDD0;
+      --accent: #8C4A27;
+      --accent-soft: rgba(140, 74, 39, 0.11);
+      --accent-hover: #733B1D;
+      --sentence-hover: rgba(140, 74, 39, 0.045);
+      --sentence-active: rgba(140, 74, 39, 0.09);
+      --phrase-underline: rgba(140, 74, 39, 0.42);
+      --saved-underline: rgba(180, 120, 40, 0.45);
+      --paper-noise-opacity: 0.032;
+      --shadow-popover: 0 14px 36px -8px rgba(36, 33, 29, 0.18), 0 0 0 1px rgba(36, 33, 29, 0.06);
+      --xray-subject-ink: #1D4ED8;
+      --xray-subject-bg: rgba(29, 78, 216, 0.11);
+      --xray-verb-ink: #B45309;
+      --xray-verb-bg: rgba(180, 83, 9, 0.13);
+      --xray-object-ink: #047857;
+      --xray-object-bg: rgba(4, 120, 87, 0.11);
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #18181B;
+      --bg-panel: #1F1F23;
+      --bg-card: #26262B;
+      --bg-subtle: #2D2D33;
+      --bg-pill: #2C2C32;
+      --ink-primary: #E6E6E9;
+      --ink-secondary: #A4A4AE;
+      --ink-muted: #767682;
+      --border-hairline: #2F2F37;
+      --accent: #D4A373;
+      --accent-soft: rgba(212, 163, 115, 0.14);
+      --accent-hover: #E2B689;
+      --sentence-hover: rgba(212, 163, 115, 0.05);
+      --sentence-active: rgba(212, 163, 115, 0.11);
+      --phrase-underline: rgba(212, 163, 115, 0.42);
+      --saved-underline: rgba(212, 163, 115, 0.48);
+      --paper-noise-opacity: 0.02;
+      --shadow-popover: 0 16px 40px -8px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --xray-subject-ink: #60A5FA;
+      --xray-subject-bg: rgba(96, 165, 250, 0.17);
+      --xray-verb-ink: #FBBF24;
+      --xray-verb-bg: rgba(251, 191, 36, 0.17);
+      --xray-object-ink: #34D399;
+      --xray-object-bg: rgba(52, 211, 153, 0.17);
+    }
+
+    html[data-theme="sage"] {
+      --bg-page: #E3EDCD;
+      --bg-panel: #D8E5BD;
+      --bg-card: #EDF4DF;
+      --bg-subtle: #CEE0AD;
+      --bg-pill: #CBE0A7;
+      --ink-primary: #1F2B1D;
+      --ink-secondary: #485A44;
+      --ink-muted: #64785F;
+      --border-hairline: #C2D4A3;
+      --accent: #2D5F3F;
+      --accent-soft: rgba(45, 95, 63, 0.12);
+      --accent-hover: #214930;
+      --sentence-hover: rgba(45, 95, 63, 0.05);
+      --sentence-active: rgba(45, 95, 63, 0.11);
+      --phrase-underline: rgba(45, 95, 63, 0.44);
+      --saved-underline: rgba(45, 95, 63, 0.46);
+      --paper-noise-opacity: 0.028;
+      --shadow-popover: 0 14px 36px -8px rgba(31, 43, 29, 0.18), 0 0 0 1px rgba(31, 43, 29, 0.07);
+      --xray-subject-ink: #1E40AF;
+      --xray-subject-bg: rgba(30, 64, 175, 0.12);
+      --xray-verb-ink: #9A3412;
+      --xray-verb-bg: rgba(154, 52, 18, 0.13);
+      --xray-object-ink: #065F46;
+      --xray-object-bg: rgba(6, 95, 70, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    /* Subtle Kindle Paper Texture Overlay */
+    .paper-surface {
+      position: relative;
+      background-color: var(--bg-page);
+    }
+    .paper-surface::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: var(--paper-noise-opacity);
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-hairline);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--ink-muted);
+    }
+
+    /* Utility Theme Classes */
+    .theme-bg-page { background-color: var(--bg-page); }
+    .theme-bg-header { background-color: var(--bg-page); }
+    .theme-bg-panel { background-color: var(--bg-panel); }
+    .theme-bg-panel-soft { background-color: var(--bg-panel); }
+    .theme-bg-card { background-color: var(--bg-card); }
+    .theme-bg-subtle { background-color: var(--bg-subtle); }
+    .theme-bg-pill { background-color: var(--bg-pill); }
+    .theme-ink { color: var(--ink-primary); }
+    .theme-ink-secondary { color: var(--ink-secondary); }
+    .theme-ink-muted { color: var(--ink-muted); }
+    .theme-border { border-color: var(--border-hairline); }
+    .theme-accent { color: var(--accent); }
+    .theme-accent-bg { background-color: var(--accent); color: #FAF8F5; }
+    html[data-theme="dark"] .theme-accent-bg { color: #18181B; }
+    .theme-accent-soft { background-color: var(--accent-soft); color: var(--accent); }
+
+    /* Theme-aware interactive hover & switch states */
+    .btn-ghost {
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-ghost:hover {
+      background-color: var(--bg-subtle);
+      color: var(--ink-primary);
+    }
+    .btn-card-hover {
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-card-hover:hover {
+      background-color: var(--bg-card);
+      border-color: var(--border-hairline);
+      color: var(--ink-primary);
+    }
+    .btn-panel-hover {
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-panel-hover:hover {
+      background-color: var(--bg-panel);
+      color: var(--ink-primary);
+    }
+    .btn-accent-hover {
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .btn-accent-hover:hover {
+      color: var(--accent);
+    }
+
+    /* Native checkbox toggle switch */
+    .lexi-switch-track {
+      background-color: var(--bg-subtle);
+      transition: background-color 0.2s ease;
+    }
+    input.lexi-switch-input:checked + .lexi-switch-track {
+      background-color: var(--accent);
+    }
+    input.lexi-switch-input:checked + .lexi-switch-track::after {
+      transform: translateX(1rem);
+    }
+
+    /* =========================================================
+       READER PROSE & THREE READING MODES
+       ========================================================= */
+    .reader-prose {
+      font-family: var(--font-serif-en);
+      font-size: var(--reader-font-size);
+      line-height: var(--reader-line-height);
+      color: var(--ink-primary);
+      font-optical-sizing: auto;
+      letter-spacing: 0.005em;
+    }
+
+    .reader-prose p {
+      margin-bottom: 1.35em;
+      text-align: left;
+      hyphens: auto;
+    }
+
+    /* Intensive mode automatically widens line spacing */
+    #reader-container.mode-intensive .reader-prose {
+      line-height: calc(var(--reader-line-height) + 0.38);
+    }
+
+    /* Sentence Unit */
+    .sentence-unit {
+      border-radius: 4px;
+      padding: 1px 2px;
+      margin: -1px -2px;
+      transition: background-color 0.16s ease;
+      cursor: pointer;
+    }
+    .sentence-unit:hover {
+      background-color: var(--sentence-hover);
+    }
+    .sentence-unit.is-selected {
+      background-color: var(--sentence-active);
+      box-shadow: 0 0 0 2px var(--sentence-active);
+    }
+
+    /* End-of-sentence inspect icon */
+    .sentence-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.15em;
+      height: 1.15em;
+      margin-left: 0.18em;
+      margin-right: 0.25em;
+      border-radius: 999px;
+      font-family: var(--font-sans);
+      font-size: 0.62em;
+      vertical-align: 0.12em;
+      color: var(--ink-muted);
+      opacity: 0.38;
+      transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+      user-select: none;
+    }
+    .sentence-unit:hover .sentence-trigger,
+    .sentence-unit.is-selected .sentence-trigger {
+      opacity: 1;
+      color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+    /* Pure Original Mode: completely hide sentence icon until hovered */
+    #reader-container.mode-original .sentence-trigger {
+      opacity: 0;
+    }
+    #reader-container.mode-original .sentence-unit:hover .sentence-trigger,
+    #reader-container.mode-original .sentence-unit.is-selected .sentence-trigger {
+      opacity: 0.85;
+    }
+
+    /* Clickable Words & Phrases */
+    .word-token,
+    .phrase-token {
+      border-radius: 3px;
+      transition: background-color 0.12s ease, color 0.12s ease, opacity 0.2s ease;
+      cursor: pointer;
+    }
+    .word-token:hover,
+    .phrase-token:hover {
+      background-color: var(--accent-soft);
+    }
+
+    /* Inline Glosses — Controlled purely by reading mode class for instant zero-jump switching */
+    .inline-gloss {
+      display: none;
+      font-family: var(--font-sans);
+      font-size: 0.68em;
+      font-weight: 400;
+      color: var(--ink-muted);
+      margin-left: 0.22em;
+      margin-right: 0.12em;
+      letter-spacing: 0;
+      user-select: none;
+      vertical-align: 0.04em;
+    }
+
+    #reader-container.mode-rare .inline-gloss[data-level="rare"] {
+      display: inline;
+    }
+    #reader-container.mode-intensive .inline-gloss[data-level="rare"],
+    #reader-container.mode-intensive .inline-gloss[data-level="advanced"] {
+      display: inline;
+    }
+
+    /* Faint Dashed Underline for Phrases ONLY in Intensive Mode */
+    #reader-container.mode-intensive .phrase-token {
+      border-bottom: 1.5px dashed var(--phrase-underline);
+      padding-bottom: 1px;
+    }
+
+    /* Saved Word Subtle Bottom Indicator (Hidden in Original Mode or when user toggles off) */
+    #reader-container:not(.mode-original):not(.hide-saved-marks) .is-saved-word {
+      border-bottom: 1.5px solid var(--saved-underline);
+      padding-bottom: 1px;
+    }
+
+    /* =========================================================
+       GRAMMAR X-RAY (长难句主干透视)
+       ========================================================= */
+    .sentence-unit.xray-active .xray-seg[data-xray="modifier"] {
+      opacity: 0.34;
+    }
+    .sentence-unit.xray-active .inline-gloss {
+      opacity: 0.45;
+    }
+    .sentence-unit.xray-active .xray-seg[data-xray="subject"] {
+      color: var(--xray-subject-ink);
+      background-color: var(--xray-subject-bg);
+      border-radius: 3px;
+      padding: 0 2px;
+      font-weight: 500;
+    }
+    .sentence-unit.xray-active .xray-seg[data-xray="verb"] {
+      color: var(--xray-verb-ink);
+      background-color: var(--xray-verb-bg);
+      border-radius: 3px;
+      padding: 0 2px;
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 3px;
+    }
+    .sentence-unit.xray-active .xray-seg[data-xray="object"] {
+      color: var(--xray-object-ink);
+      background-color: var(--xray-object-bg);
+      border-radius: 3px;
+      padding: 0 2px;
+      font-weight: 500;
+    }
+
+    /* =========================================================
+       ANTI-SPOILER TRANSLATION BLUR
+       ========================================================= */
+    .spoiler-box {
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+    }
+    .spoiler-text {
+      font-family: var(--font-serif-zh);
+      transition: filter 0.24s ease, opacity 0.24s ease;
+    }
+    .spoiler-box.is-blurred .spoiler-text {
+      filter: blur(7px);
+      opacity: 0.48;
+    }
+    .spoiler-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .spoiler-box:not(.is-blurred) .spoiler-hint {
+      opacity: 0;
+    }
+
+    /* Self-test blur in Vocabulary Modal */
+    .vocab-blur {
+      filter: blur(6px);
+      opacity: 0.45;
+      transition: filter 0.2s ease, opacity 0.2s ease;
+      cursor: pointer;
+    }
+    .vocab-blur.is-peeked {
+      filter: none;
+      opacity: 1;
+    }
+
+    /* =========================================================
+       SEGMENTED CONTROL & POPOVER & MOBILE BOTTOM SHEET
+       ========================================================= */
+    .segmented-btn {
+      position: relative;
+      z-index: 1;
+      transition: color 0.18s ease, background-color 0.18s ease;
+    }
+    .segmented-btn.is-active {
+      background-color: var(--bg-card);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    #word-popover {
+      box-shadow: var(--shadow-popover);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    #word-popover.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(4px) scale(0.98);
+    }
+
+    /* Mobile Bottom Sheet Behavior (< 1024px) */
+    @media (max-width: 1023px) {
+      #workbench-panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 45;
+        height: 82vh;
+        max-height: 82vh;
+        border-top-left-radius: 20px;
+        border-top-right-radius: 20px;
+        transform: translateY(104%);
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.22);
+      }
+      #workbench-panel.mobile-open {
+        transform: translateY(0);
+      }
+    }
+
+    /* Custom Range Input */
+    input[type="range"].lexi-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-hairline);
+      outline: none;
+    }
+    input[type="range"].lexi-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid var(--bg-card);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+
+    /* Toast Notification */
+    #toast-container {
+      pointer-events: none;
+    }
+    .toast-item {
+      animation: toastIn 0.22s ease forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="paper-surface overflow-hidden">
+
+  <!-- =========================================================
+       TOP FLOATING HEADER
+       ========================================================= -->
+  <header class="relative z-30 h-14 border-b theme-border theme-bg-header backdrop-blur-md flex items-center justify-between px-3 sm:px-5 gap-2">
+    <!-- Left: Brand & Book Switcher -->
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <button id="btn-open-library" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg btn-ghost min-w-0 text-left" title="书架与章节目录">
+        <span class="w-7 h-7 rounded-md theme-accent-soft flex items-center justify-center shrink-0">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+        </span>
+        <div class="min-w-0 hidden sm:block">
+          <div id="header-book-title" class="text-xs font-semibold theme-ink truncate max-w-[160px] xl:max-w-[220px]">Wuthering Heights</div>
+          <div id="header-chapter-title" class="text-[11px] theme-ink-muted truncate max-w-[160px] xl:max-w-[220px]">Chapter I</div>
+        </div>
+        <i data-lucide="chevron-down" class="w-3.5 h-3.5 theme-ink-muted shrink-0 hidden sm:block"></i>
+      </button>
+    </div>
+
+    <!-- Center: Floating 3-Mode Segmented Control -->
+    <nav aria-label="阅读模式切换" class="theme-bg-pill p-1 rounded-full flex items-center gap-0.5 border theme-border shadow-sm shrink-0">
+      <button data-mode="original" class="segmented-btn px-2.5 sm:px-3.5 py-1 rounded-full text-xs font-medium theme-ink-secondary" title="纯净英文盲读模式">
+        <span class="sm:hidden">原版</span>
+        <span class="hidden sm:inline">原版无辅助</span>
+      </button>
+      <button data-mode="rare" class="segmented-btn px-2.5 sm:px-3.5 py-1 rounded-full text-xs font-medium theme-ink-secondary" title="仅标注生僻词释义">
+        <span class="sm:hidden">生僻词</span>
+        <span class="hidden sm:inline">生僻词辅助</span>
+      </button>
+      <button data-mode="intensive" class="segmented-btn px-2.5 sm:px-3.5 py-1 rounded-full text-xs font-medium theme-ink-secondary" title="生僻词 + 高阶词 + 短语搭配标注">
+        <span class="sm:hidden">全精读</span>
+        <span class="hidden sm:inline">全精读模式</span>
+      </button>
+    </nav>
+
+    <!-- Right: Vocab, Import/AI, Settings -->
+    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      <button id="btn-open-vocab" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium theme-ink-secondary btn-ghost" title="语境生词本">
+        <i data-lucide="bookmark" class="w-4 h-4"></i>
+        <span class="hidden md:inline">生词本</span>
+        <span id="vocab-count-badge" class="min-w-[18px] h-[18px] px-1 rounded-full theme-accent-soft text-[10px] font-semibold flex items-center justify-center">0</span>
+      </button>
+
+      <button id="btn-open-import" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium theme-ink-secondary btn-ghost" title="导入书籍 JSON / AI 预处理 Prompt">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span class="hidden md:inline">导入 / AI</span>
+      </button>
+
+      <button id="btn-open-settings" class="flex items-center justify-center w-8 h-8 rounded-lg theme-ink-secondary btn-ghost" title="护眼主题、排版设置与备份同步">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       MAIN TWO-COLUMN WORKSPACE (READER + WORKBENCH)
+       ========================================================= -->
+  <div class="relative z-10 flex h-[calc(100vh-3.5rem)] w-full overflow-hidden">
+
+    <!-- LEFT: Immersive Book Reader -->
+    <main id="reader-scroll" class="flex-1 h-full overflow-y-auto scroll-smooth">
+      <article id="reader-container" class="mode-rare max-w-[720px] mx-auto px-5 sm:px-10 md:px-14 pt-8 pb-28 sm:pt-12 sm:pb-24">
+        <!-- Chapter Header -->
+        <header class="mb-9 pb-6 border-b theme-border">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <span id="reader-book-meta" class="text-xs uppercase tracking-[0.14em] theme-ink-muted font-medium">Emily Brontë · 1847</span>
+            <span id="reader-progress-pill" class="text-[11px] px-2.5 py-0.5 rounded-full theme-bg-subtle theme-ink-secondary font-medium">已精读 0 / 10 句</span>
+          </div>
+          <h1 id="reader-book-heading" class="text-2xl sm:text-3xl font-medium tracking-tight mb-1.5" style="font-family: var(--font-serif-en);">Wuthering Heights</h1>
+          <p id="reader-chapter-heading" class="text-sm sm:text-base italic theme-ink-secondary" style="font-family: var(--font-serif-en);">Chapter I — Thrushcross Grange &amp; My Landlord</p>
+          <!-- Subtle Progress Bar -->
+          <div class="mt-4 h-1 w-full rounded-full theme-bg-subtle overflow-hidden">
+            <div id="reader-progress-bar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background-color: var(--accent);"></div>
+          </div>
+        </header>
+
+        <!-- Dynamic Book Paragraphs -->
+        <div id="reader-prose-body" class="reader-prose"></div>
+
+        <!-- Chapter Footer Navigation & Shortcuts Hint -->
+        <footer class="mt-14 pt-6 border-t theme-border flex flex-col gap-5">
+          <div class="flex items-center justify-between gap-3">
+            <button id="btn-prev-chapter" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border theme-border text-xs font-medium theme-ink-secondary btn-ghost disabled:opacity-35 disabled:pointer-events-none">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+              <span>上一章</span>
+            </button>
+            <span id="footer-chapter-indicator" class="text-xs theme-ink-muted">第 1 / 1 章</span>
+            <button id="btn-next-chapter" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border theme-border text-xs font-medium theme-ink-secondary btn-ghost disabled:opacity-35 disabled:pointer-events-none">
+              <span>下一章</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <div class="hidden lg:flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] theme-ink-muted pt-1">
+            <span><kbd class="px-1.5 py-0.5 rounded theme-bg-subtle border theme-border font-sans">←</kbd> <kbd class="px-1.5 py-0.5 rounded theme-bg-subtle border theme-border font-sans">→</kbd> 切换精读句</span>
+            <span><kbd class="px-1.5 py-0.5 rounded theme-bg-subtle border theme-border font-sans">Space</kbd> 刮开/遮挡翻译</span>
+            <span><kbd class="px-1.5 py-0.5 rounded theme-bg-subtle border theme-border font-sans">R</kbd> 朗读当前句</span>
+            <span><kbd class="px-1.5 py-0.5 rounded theme-bg-subtle border theme-border font-sans">Esc</kbd> 关闭弹窗</span>
+          </div>
+        </footer>
+      </article>
+    </main>
+
+    <!-- Mobile Backdrop for Bottom Sheet -->
+    <div id="mobile-sheet-backdrop" class="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] hidden lg:hidden transition-opacity"></div>
+
+    <!-- RIGHT (Desktop) / BOTTOM SHEET (Mobile): Intensive Study Workbench -->
+    <aside id="workbench-panel" class="w-full lg:w-[420px] xl:w-[468px] shrink-0 theme-bg-panel border-t lg:border-t-0 lg:border-l theme-border flex flex-col h-full">
+      <!-- Mobile Drag Handle -->
+      <div class="lg:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+        <div class="w-10 h-1 rounded-full theme-bg-subtle"></div>
+      </div>
+
+      <!-- Workbench Top Bar -->
+      <div class="px-4 sm:px-5 py-3 border-b theme-border flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider theme-accent">精读工作台</span>
+          <span id="wb-sentence-index" class="text-[11px] px-2 py-0.5 rounded-full theme-bg-card border theme-border theme-ink-secondary font-medium">第 1 / 10 句</span>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <button id="btn-prev-sentence" class="w-7 h-7 rounded-md flex items-center justify-center theme-ink-secondary border border-transparent btn-card-hover" title="上一句 (←)">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-next-sentence" class="w-7 h-7 rounded-md flex items-center justify-center theme-ink-secondary border border-transparent btn-card-hover" title="下一句 (→)">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-mark-studied" class="ml-1 px-2 py-1 rounded-md text-[11px] font-medium border theme-border theme-bg-card theme-ink-secondary btn-accent-hover flex items-center gap-1" title="标记该句已掌握">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+            <span id="wb-studied-label">已读</span>
+          </button>
+          <button id="btn-close-sheet" class="lg:hidden ml-1 w-7 h-7 rounded-md flex items-center justify-center theme-ink-secondary btn-card-hover" title="收起工作台">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Workbench Scrollable Content -->
+      <div id="workbench-content" class="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
+        <!-- Populated dynamically by renderWorkbench() -->
+      </div>
+    </aside>
+  </div>
+
+  <!-- =========================================================
+       FLOATING WORD / PHRASE POPOVER
+       ========================================================= -->
+  <div id="word-popover" class="is-hidden fixed z-50 w-[310px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-xl theme-bg-card border theme-border p-4">
+    <!-- Populated dynamically -->
+  </div>
+
+  <!-- =========================================================
+       SETTINGS, THEME & BACKUP MODAL / POPOVER
+       ========================================================= -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-md rounded-2xl theme-bg-card border theme-border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b theme-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 theme-accent"></i>
+          <h2 class="text-sm font-semibold theme-ink">护眼排版 · 统计 · 数据同步</h2>
+        </div>
+        <button data-close-modal="modal-settings" class="w-7 h-7 rounded-lg flex items-center justify-center theme-ink-muted btn-ghost">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 text-sm">
+        <!-- Theme Picker -->
+        <div>
+          <label class="block text-xs font-semibold theme-ink-secondary mb-2.5">护眼主题</label>
+          <div class="grid grid-cols-3 gap-2.5">
+            <button data-theme-choice="parchment" class="theme-choice-btn p-2.5 rounded-xl border-2 transition text-left" style="background:#FAF8F5; color:#24211D;">
+              <div class="w-5 h-5 rounded-full mb-1.5 border border-black/15" style="background:#FAF8F5;"></div>
+              <div class="text-xs font-semibold">羊皮纸</div>
+              <div class="text-[10px] opacity-65">#FAF8F5</div>
+            </button>
+            <button data-theme-choice="dark" class="theme-choice-btn p-2.5 rounded-xl border-2 transition text-left" style="background:#18181B; color:#E6E6E9;">
+              <div class="w-5 h-5 rounded-full mb-1.5 border border-white/20" style="background:#18181B;"></div>
+              <div class="text-xs font-semibold">夜间墨黑</div>
+              <div class="text-[10px] opacity-65">#18181B</div>
+            </button>
+            <button data-theme-choice="sage" class="theme-choice-btn p-2.5 rounded-xl border-2 transition text-left" style="background:#E3EDCD; color:#1F2B1D;">
+              <div class="w-5 h-5 rounded-full mb-1.5 border border-black/15" style="background:#E3EDCD;"></div>
+              <div class="text-xs font-semibold">豆沙绿</div>
+              <div class="text-[10px] opacity-65">#E3EDCD</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Font Size & Line Height -->
+        <div class="space-y-4 pt-1">
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-semibold theme-ink-secondary">正文字号</span>
+              <span id="setting-fontsize-val" class="font-mono theme-accent font-semibold">19px</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-xs theme-ink-muted">A-</span>
+              <input id="setting-fontsize" type="range" min="16" max="24" step="1" value="19" class="lexi-range flex-1" />
+              <span class="text-base theme-ink-muted">A+</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-semibold theme-ink-secondary">基础行距</span>
+              <span id="setting-lineheight-val" class="font-mono theme-accent font-semibold">1.85</span>
+            </div>
+            <input id="setting-lineheight" type="range" min="1.6" max="2.4" step="0.05" value="1.85" class="lexi-range w-full" />
+          </div>
+        </div>
+
+        <!-- Pronunciation & Saved Word Mark -->
+        <div class="space-y-3 pt-2 border-t theme-border">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-semibold theme-ink">默认朗读口音</div>
+              <div class="text-[11px] theme-ink-muted">应用于单词气泡与整句跟读</div>
+            </div>
+            <div class="theme-bg-pill p-0.5 rounded-lg flex text-xs border theme-border">
+              <button data-accent-choice="en-US" class="accent-choice-btn px-2.5 py-1 rounded-md font-medium">美音 US</button>
+              <button data-accent-choice="en-GB" class="accent-choice-btn px-2.5 py-1 rounded-md font-medium">英音 UK</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-semibold theme-ink">文中标记已收藏生词</div>
+              <div class="text-[11px] theme-ink-muted">辅助/精读模式下显示极淡底部细线</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="setting-show-saved" type="checkbox" class="sr-only lexi-switch-input" checked />
+              <div class="w-9 h-5 rounded-full lexi-switch-track after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-transform"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Learning Statistics -->
+        <div class="pt-3 border-t theme-border">
+          <div class="text-xs font-semibold theme-ink-secondary mb-2.5">本地学习统计</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="p-2.5 rounded-xl theme-bg-panel border theme-border text-center">
+              <div id="stat-studied-sentences" class="text-lg font-semibold theme-accent">0</div>
+              <div class="text-[11px] theme-ink-muted">已精读句子</div>
+            </div>
+            <div class="p-2.5 rounded-xl theme-bg-panel border theme-border text-center">
+              <div id="stat-vocab-total" class="text-lg font-semibold theme-accent">0</div>
+              <div class="text-[11px] theme-ink-muted">收藏生词</div>
+            </div>
+            <div class="p-2.5 rounded-xl theme-bg-panel border theme-border text-center">
+              <div id="stat-study-minutes" class="text-lg font-semibold theme-accent">0m</div>
+              <div class="text-[11px] theme-ink-muted">累计专注</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cross-Device Backup & Restore -->
+        <div class="pt-3 border-t theme-border">
+          <div class="text-xs font-semibold theme-ink-secondary mb-1">跨设备全站备份（JSON）</div>
+          <p class="text-[11px] theme-ink-muted mb-3">完整打包导出所有导入书籍、阅读进度、学习统计与语境生词本，便于在电脑 / 手机 / iPad 间迁移。</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-export-backup" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border theme-border theme-bg-panel btn-ghost text-xs font-medium theme-ink transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>导出全站备份</span>
+            </button>
+            <label class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border theme-border theme-bg-panel btn-ghost text-xs font-medium theme-ink transition cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>导入恢复备份</span>
+              <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       BOOKSHELF & CHAPTERS MODAL
+       ========================================================= -->
+  <div id="modal-library" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-2xl rounded-2xl theme-bg-card border theme-border shadow-2xl overflow-hidden max-h-[86vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b theme-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="library" class="w-4 h-4 theme-accent"></i>
+          <h2 class="text-sm font-semibold theme-ink">我的精读书架与章节目录</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-library-to-import" class="px-2.5 py-1 rounded-lg theme-accent-soft text-xs font-medium flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>导入新书</span>
+          </button>
+          <button data-close-modal="modal-library" class="w-7 h-7 rounded-lg flex items-center justify-center theme-ink-muted btn-ghost">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="library-list" class="p-5 overflow-y-auto space-y-4">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       IMPORT BOOK & AI PROMPT GENERATOR MODAL
+       ========================================================= -->
+  <div id="modal-import" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-2xl rounded-2xl theme-bg-card border theme-border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b theme-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 theme-accent"></i>
+          <h2 class="text-sm font-semibold theme-ink">导入精读书籍 · AI 文本预处理指令</h2>
+        </div>
+        <button data-close-modal="modal-import" class="w-7 h-7 rounded-lg flex items-center justify-center theme-ink-muted btn-ghost">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5">
+        <!-- Step 1: Copy AI Prompt -->
+        <div class="p-4 rounded-xl theme-bg-panel border theme-border space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="text-xs font-semibold theme-ink flex items-center gap-1.5">
+                <span class="w-5 h-5 rounded-full theme-accent-bg text-[11px] inline-flex items-center justify-center font-bold">1</span>
+                <span>使用任意大模型生成精读 JSON</span>
+              </div>
+              <p class="text-xs theme-ink-secondary mt-1 leading-relaxed">
+                点击下方按钮复制专用 Prompt，连同你想读的任何英文小说章节或外刊文章发给 ChatGPT / Claude / Gemini / DeepSeek，即可生成完全兼容本应用的精读数据包。
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-copy-ai-prompt" class="px-3.5 py-2 rounded-xl theme-accent-bg text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>一键复制 AI 解析 Prompt</span>
+            </button>
+            <button id="btn-toggle-prompt-preview" class="px-3 py-2 rounded-xl border theme-border theme-bg-card text-xs font-medium theme-ink-secondary btn-ghost">
+              查看 Prompt 内容
+            </button>
+          </div>
+          <pre id="ai-prompt-preview" class="hidden text-[11px] leading-relaxed p-3 rounded-lg theme-bg-card border theme-border theme-ink-secondary overflow-x-auto max-h-48 whitespace-pre-wrap font-mono"></pre>
+        </div>
+
+        <!-- Step 2: Paste or Upload JSON -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold theme-ink flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full theme-accent-bg text-[11px] inline-flex items-center justify-center font-bold">2</span>
+              <span>粘贴 JSON 数据或上传 .json 文件</span>
+            </div>
+            <label class="text-xs font-medium theme-accent hover:underline cursor-pointer flex items-center gap-1">
+              <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+              <span>从文件导入</span>
+              <input id="input-import-book-file" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+
+          <textarea id="textarea-import-json" rows="8" placeholder='粘贴 AI 返回的完整 JSON（支持整本书格式 {"title": "...", "chapters": [...]}，也支持单章节格式 {"title": "Chapter 2", "paragraphs": [...]}）...' class="w-full rounded-xl p-3 text-xs font-mono theme-bg-panel border theme-border theme-ink focus:outline-none focus:ring-2 focus:ring-amber-700/30"></textarea>
+
+          <div id="import-error-msg" class="hidden text-xs text-red-600 dark:text-red-400 bg-red-500/10 px-3 py-2 rounded-lg"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="flex items-center gap-2 text-xs theme-ink-secondary cursor-pointer">
+              <input id="checkbox-append-chapter" type="checkbox" class="rounded" />
+              <span>追加为当前书籍的新章节（若导入单章节 JSON）</span>
+            </label>
+            <button id="btn-submit-import" class="px-4 py-2 rounded-xl theme-accent-bg text-xs font-semibold flex items-center gap-1.5 hover:opacity-95 transition">
+              <i data-lucide="book-plus" class="w-3.5 h-3.5"></i>
+              <span>解析并加入书架</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       CONTEXT-AWARE VOCABULARY BOOK MODAL
+       ========================================================= -->
+  <div id="modal-vocab" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-3xl rounded-2xl theme-bg-card border theme-border shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      <!-- Header -->
+      <div class="px-5 py-3.5 border-b theme-border flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bookmark-check" class="w-4 h-4 theme-accent"></i>
+          <h2 class="text-sm font-semibold theme-ink">语境生词本</h2>
+          <span id="vocab-modal-count" class="text-[11px] px-2 py-0.5 rounded-full theme-bg-panel border theme-border theme-ink-secondary">0 词</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-vocab-selftest" class="px-2.5 py-1.5 rounded-lg border theme-border text-xs font-medium theme-ink-secondary btn-panel-hover flex items-center gap-1.5">
+            <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+            <span>遮挡释义自测</span>
+          </button>
+          <button id="btn-export-csv" class="px-3 py-1.5 rounded-lg theme-accent-bg text-xs font-semibold flex items-center gap-1.5 hover:opacity-95 transition">
+            <i data-lucide="table" class="w-3.5 h-3.5"></i>
+            <span>导出 CSV (Anki)</span>
+          </button>
+          <button data-close-modal="modal-vocab" class="w-7 h-7 rounded-lg flex items-center justify-center theme-ink-muted btn-ghost">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="px-5 py-3 border-b theme-border theme-bg-panel-soft flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 min-w-[160px]">
+          <i data-lucide="search" class="w-3.5 h-3.5 theme-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="vocab-search" type="text" placeholder="搜索单词、释义或例句..." class="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs theme-bg-card border theme-border theme-ink focus:outline-none" />
+        </div>
+        <select id="vocab-filter-book" class="px-2.5 py-1.5 rounded-lg text-xs theme-bg-card border theme-border theme-ink focus:outline-none">
+          <option value="all">全部书籍</option>
+        </select>
+        <select id="vocab-filter-time" class="px-2.5 py-1.5 rounded-lg text-xs theme-bg-card border theme-border theme-ink focus:outline-none">
+          <option value="all">全部时间</option>
+          <option value="today">今天收藏</option>
+          <option value="week">最近 7 天</option>
+        </select>
+      </div>
+
+      <!-- Vocabulary List -->
+      <div id="vocab-list" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2"></div>
+
+  <!-- =========================================================
+       APPLICATION JAVASCRIPT (ES6+, ZERO DEPENDENCY BUILD)
+       ========================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* ---------------------------------------------------------
+         1. BUILT-IN CLASSIC DEMO BOOK (Wuthering Heights, Ch. I)
+         --------------------------------------------------------- */
+      const DEMO_BOOK = {
+        id: "demo-wuthering-heights", title: "Wuthering Heights", author: "Emily Brontë", year: "1847", isDemo: true,
+        chapters: [
+          {
+            id: "ch-1", title: "Chapter I — Thrushcross Grange & My Landlord",
+            paragraphs: [
+              [
+                {
+                  id: "s1",
+                  en: "1801.—I have just returned from a visit to my landlord—the solitary neighbour that I shall be troubled with.",
+                  zh: "1801年。——我刚拜访完我的房东回来——他将是唯一会打扰到我的孤僻邻居。",
+                  vocab: [
+                    {"text":"landlord","lemma":"landlord","ipa":"/ˈlænd.lɔːrd/","pos":"n.","level":"core","cefr":"B2","meaning":"房东；地主","note":"19世纪英国庄园语境中指拥有大片地产并出租庄园的土地所有者。"},
+                    {"text":"solitary","lemma":"solitary","ipa":"/ˈsɒl.ɪ.tər.i/","pos":"adj.","level":"advanced","cefr":"C1","meaning":"独居的；孤僻的；唯一的","note":"双关色彩极强：既指地理上“唯一的”邻居，也暗指希斯克利夫性格“孤僻离群”。"}
+                  ],
+                  phrases: [
+                    {"text":"be troubled with","lemma":"be troubled with","ipa":"/bi ˈtrʌb.əld wɪð/","pos":"phr.","level":"advanced","meaning":"受……打扰；需要应付……","note":"带有一丝英式反讽的客套表达，流露出叙述者洛克伍德渴望隐居却又爱品头论足的性格。"}
+                  ],
+                  xray: [
+                    {"text":"1801.—","role":"modifier"},
+                    {"text":"I","role":"subject"},
+                    {"text":"have just returned","role":"verb"},
+                    {"text":"from a visit to my landlord—the solitary neighbour that I shall be troubled with.","role":"modifier"}
+                  ],
+                  syntax: {
+                    pattern: "主语 + 不及物动词 + 介词短语状语 + 破折号同位语（含定语从句）",
+                    core: {"subject":"I","verb":"have just returned","object":"（不及物结构；动作起点由 from a visit to my landlord 补足）"},
+                    components: [
+                      {"tag":"介词状语","text":"from a visit to my landlord","desc":"交代“刚归来”的去处，迅速引出核心人物房东希斯克利夫。"},
+                      {"tag":"同位语","text":"the solitary neighbour","desc":"置于破折号之后，进一步界定 landlord 的身份与荒原的偏僻。"},
+                      {"tag":"定语从句","text":"that I shall be troubled with","desc":"修饰 neighbour，采用被动语态，隐约流露出“不愿被世俗打扰”的姿态。"}
+                    ]
+                  },
+                  nuance: {"subtext":"洛克伍德自以为租下了僻静的世外桃源，却浑然不知自己即将卷入一场跨越两代人的狂暴爱恨。","rhetoric":"日记体年份起笔（1801.—）赋予哥特故事以纪实感，双破折号营造自然停顿与强调。","tone":"表面从容斯文，实则带着都市绅士轻微的疏离感与优越感。","cohesion":"全书开篇第一句，确立第一人称外视角叙事框架与“房客—房东”的关系起点。"}
+                },
+                {
+                  id: "s2",
+                  en: "In all England, I do not believe that I could have fixed on a situation so completely removed from the stir of society.",
+                  zh: "放眼整个英格兰，我想我再也找不到一处能如此彻底远离尘嚣的地方了。",
+                  vocab: [
+                    {"text":"situation","lemma":"situation","ipa":"/ˌsɪtʃ.uˈeɪ.ʃən/","pos":"n.","level":"advanced","cefr":"C1","meaning":"居所位置；地段","note":"19世纪经典文学高频义项，不指抽象“局势”，而是指住宅或庄园所处的“地理位置”。"},
+                    {"text":"stir","lemma":"stir","ipa":"/stɜːr/","pos":"n.","level":"advanced","cefr":"C1","meaning":"喧嚣；骚动；忙碌","note":"the stir of society 意为“俗世的喧嚣与纷扰”，画面感强。"}
+                  ],
+                  phrases: [
+                    {"text":"fixed on","lemma":"fix on","ipa":"/fɪkst ɒn/","pos":"phr. v.","level":"advanced","meaning":"选定；看中","note":"与 could have 连用构成虚拟语态，强调“就算遍寻全英国也未必能选中”。"},
+                    {"text":"removed from","lemma":"removed from","ipa":"/rɪˈmuːvd frɒm/","pos":"phr.","level":"advanced","meaning":"远离；与……隔绝","note":"过去分词短语作后置定语修饰 situation，比 far from 更具“超然抽离”的书面雅致。"}
+                  ],
+                  xray: [
+                    {"text":"In all England,","role":"modifier"},
+                    {"text":"I","role":"subject"},
+                    {"text":"do not believe","role":"verb"},
+                    {"text":"that I could have fixed on a situation","role":"object"},
+                    {"text":"so completely removed from the stir of society.","role":"modifier"}
+                  ],
+                  syntax: {
+                    pattern: "范围状语 + 主谓 + that 宾语从句（含虚拟语气与过去分词后置定语）",
+                    core: {"subject":"I","verb":"do not believe","object":"that I could have fixed on a situation..."},
+                    components: [
+                      {"tag":"否定转移","text":"I do not believe that...","desc":"英文惯用否定前移，语义实际否定从句“我能找到更好的居所”。"},
+                      {"tag":"虚拟语气","text":"could have fixed on","desc":"情态动词 + 完成式表示对过去选择结果的假设性赞叹。"},
+                      {"tag":"后置定语","text":"so completely removed from the stir of society","desc":"过去分词短语修饰 situation，凸显画眉田庄的与世隔绝。"}
+                    ]
+                  },
+                  nuance: {"subtext":"叙述者极度迷恋“远离社交喧嚣”的浪漫想象，为后文他在荒原屡屡碰壁、反被孤立埋下戏剧反讽。","rhetoric":"夸张手法（In all England）强化他对约克郡荒原僻静环境的满意。","tone":"欣喜、陶醉，带有几分自鸣得意的浪漫主义抒情。","cohesion":"紧承首句的 solitary neighbour，把孤僻之感从人物扩展至整片地理空间。"}
+                },
+                {
+                  id: "s3",
+                  en: "A perfect misanthropist's heaven: and Mr. Heathcliff and I are such a suitable pair to divide the desolation between us.",
+                  zh: "这里简直是厌世者的完美天堂；而希斯克利夫先生和我，正是瓜分这片荒凉的绝佳拍档。",
+                  vocab: [
+                    {"text":"misanthropist","lemma":"misanthropist","ipa":"/mɪˈsæn.θrə.pɪst/","pos":"n.","level":"rare","cefr":"C2","meaning":"厌世者；愤世嫉俗者","note":"词根 mis-（恨）+ anthrop-（人类）。洛克伍德以“厌世者”自居，实则只是矫情的社交受挫者。"},
+                    {"text":"desolation","lemma":"desolation","ipa":"/ˌdes.əˈleɪ.ʃən/","pos":"n.","level":"rare","cefr":"C2","meaning":"荒凉；孤寂凄凉之地","note":"既指约克郡荒原苍凉的物理景观，也隐喻希斯克利夫内心荒芜的精神废墟。"}
+                  ],
+                  phrases: [
+                    {"text":"a suitable pair","lemma":"a suitable pair","ipa":"/ə ˈsuː.tə.bəl peər/","pos":"phr.","level":"advanced","meaning":"天作之合的搭档","note":"洛克伍德自诩与希斯克利夫是“瓜分荒凉的绝配”，极具讽刺喜感。"}
+                  ],
+                  xray: [
+                    {"text":"A perfect misanthropist's heaven: and","role":"modifier"},
+                    {"text":"Mr. Heathcliff and I","role":"subject"},
+                    {"text":"are","role":"verb"},
+                    {"text":"such a suitable pair","role":"object"},
+                    {"text":"to divide the desolation between us.","role":"modifier"}
+                  ],
+                  syntax: {
+                    pattern: "感叹性名词短语 + 冒号递进 + 主系表 + 不定式定语",
+                    core: {"subject":"Mr. Heathcliff and I","verb":"are","object":"such a suitable pair（表语）"},
+                    components: [
+                      {"tag":"无动词感叹句","text":"A perfect misanthropist's heaven","desc":"省去 It is，直接抛出强烈的主观赞叹，呼应前一句的 situation。"},
+                      {"tag":"不定式定语","text":"to divide the desolation between us","desc":"修饰 a suitable pair，说明二人“绝配”的理由。"}
+                    ]
+                  },
+                  nuance: {"subtext":"全书最具反讽意味的误判之一：洛克伍德把自己的轻度社交矫情，与希斯克利夫刻骨铭心的冷酷仇恨混为一谈。","rhetoric":"矛盾修辞（misanthropist’s heaven：厌世者+天堂）与巧妙的抽象具象化（divide the desolation）。","tone":"轻松诙谐、自以为找到了知音的沾沾自喜。","cohesion":"首次正式点出男主角 Mr. Heathcliff 的名字，开启对他的细致素描。"}
+                }
+              ],
+              [
+                {
+                  id: "s4",
+                  en: "A capital fellow! He little imagined how my heart warmed towards him when I beheld his black eyes withdraw so suspiciously under their brows, as I rode up, and when his fingers sheltered themselves, with a jealous resolution, still further in his waistcoat, as I announced my name.",
+                  zh: "真是个了不起的家伙！他绝想不到，当我骑马上前、看见他那双黑眼睛在浓眉下疑心重重地退缩回去时，当我报上姓名、看见他的手指带着戒备的决绝更深地缩进马甲兜里时，我的心里对他涌起了怎样的暖意。",
+                  vocab: [
+                    {"text":"capital","lemma":"capital","ipa":"/ˈkæp.ɪ.təl/","pos":"adj.","level":"rare","cefr":"C2","meaning":"极好的；了不起的（旧式英式口语）","note":"维多利亚时代常见赞叹语，a capital fellow 意为“绝佳的汉子/极对脾气的人”。"},
+                    {"text":"beheld","lemma":"behold","ipa":"/bɪˈheld/","pos":"v.","level":"rare","cefr":"C2","meaning":"看见；目睹（文学古雅词）","note":"behold 的过去式，比 saw 更具庄重、凝视的文学戏剧张力。"},
+                    {"text":"suspiciously","lemma":"suspiciously","ipa":"/səˈspɪʃ.əs.li/","pos":"adv.","level":"advanced","cefr":"C1","meaning":"多疑地；警惕地","note":"精准捕捉希斯克利夫面对陌生来客时的本能防御。"},
+                    {"text":"jealous","lemma":"jealous","ipa":"/ˈdʒel.əs/","pos":"adj.","level":"advanced","cefr":"C1","meaning":"严密防备的；警惕守护的","note":"此处并非“嫉妒”，而是古雅义“生怕隐私或边界被侵犯的严密戒备”。"},
+                    {"text":"resolution","lemma":"resolution","ipa":"/ˌrez.əˈluː.ʃən/","pos":"n.","level":"advanced","cefr":"C1","meaning":"决绝；坚定意志","note":"与 jealous 搭配，刻画对方拒绝握手的坚决姿态。"},
+                    {"text":"waistcoat","lemma":"waistcoat","ipa":"/ˈweɪst.kəʊt/","pos":"n.","level":"rare","cefr":"C1","meaning":"（英式）西装马甲，背心","note":"19世纪英国绅士正装标配，相当于美式 vest。"}
+                  ],
+                  phrases: [
+                    {"text":"warmed towards","lemma":"warm towards","ipa":"/wɔːrmd təˈwɔːrdz/","pos":"phr. v.","level":"advanced","meaning":"对……渐生好感；心生亲近","note":"常用于描述原本陌生或拘谨的关系中突然萌发的好感与热络。"},
+                    {"text":"sheltered themselves","lemma":"shelter oneself","ipa":"/ˈʃel.tərd ðəmˈselvz/","pos":"phr.","level":"advanced","meaning":"躲藏起来；退缩隐蔽","note":"拟人用法，把“手指缩进衣袋拒绝握手”写成手指主动寻求庇护，幽默而生动。"}
+                  ],
+                  xray: [
+                    {"text":"A capital fellow!","role":"modifier"},
+                    {"text":"He","role":"subject"},
+                    {"text":"little imagined","role":"verb"},
+                    {"text":"how my heart warmed towards him","role":"object"},
+                    {"text":"when I beheld his black eyes withdraw so suspiciously under their brows, as I rode up, and when his fingers sheltered themselves, with a jealous resolution, still further in his waistcoat, as I announced my name.","role":"modifier"}
+                  ],
+                  syntax: {
+                    pattern: "感叹短语 + 主谓 + how 宾语从句 + 双重并列时间状语从句（嵌套 as 从句）",
+                    core: {"subject":"He","verb":"little imagined","object":"how my heart warmed towards him"},
+                    components: [
+                      {"tag":"否定副词","text":"little imagined","desc":"little 作程度副词表几乎否定，意为“浑然不知 / 绝想不到”。"},
+                      {"tag":"时间从句 1","text":"when I beheld his black eyes withdraw... as I rode up","desc":"behold + 宾语 + 不带 to 的不定式（withdraw），嵌套 as 同步动作从句。"},
+                      {"tag":"时间从句 2","text":"and when his fingers sheltered themselves... as I announced my name","desc":"与前一个 when 从句平行对称，with a jealous resolution 作方式状语插入其中。"}
+                    ]
+                  },
+                  nuance: {"subtext":"对方如此露骨的敌意与拒人千里，反倒让洛克伍德“心生暖意”，极致凸显洛克伍德的自我陶醉与迟钝。","rhetoric":"高度对称的双重 when... as... 排比结构 + 拟人（eyes withdraw, fingers sheltered themselves），充满电影特写镜头感。","tone":"戏谑与反讽交织，读者在字里行间已感受到希斯克利夫冰冷压抑的气场。","cohesion":"用两个具体的见面细节，瞬间将前文抽象的“孤僻邻居”具象化为鲜活人物。"}
+                }
+              ],
+              [
+                {
+                  id: "s5",
+                  en: "He is a dark-skinned gipsy in aspect, in dress and manners a gentleman: that is, as much a gentleman as many a country squire: rather slovenly, perhaps, yet not looking amiss with his negligence, because he has an erect and handsome figure; and rather morose.",
+                  zh: "从外貌看，他像个肤色黝黑的吉普赛人；从衣着举止看，他又像位绅士——也就是说，至少像许多乡绅一样体面：或许略显邋遢，但这种不修边幅倒也不失风度，因为他身姿挺拔、相貌堂堂；只是性情颇为阴郁。",
+                  vocab: [
+                    {"text":"squire","lemma":"squire","ipa":"/skwaɪər/","pos":"n.","level":"rare","cefr":"C2","meaning":"乡绅；乡村大地主","note":"19世纪英国乡村阶层的典型代表，拥有土地但不如伦敦贵族讲究礼节。"},
+                    {"text":"slovenly","lemma":"slovenly","ipa":"/ˈslʌv.ən.li/","pos":"adj.","level":"rare","cefr":"C2","meaning":"邋遢的；不修边幅的","note":"高频经典文学词汇，形容衣着或习惯凌乱随性。"},
+                    {"text":"amiss","lemma":"amiss","ipa":"/əˈmɪs/","pos":"adv./adj.","level":"rare","cefr":"C2","meaning":"不妥的；失态的；难看的","note":"常用于否定或疑问句，not looking amiss 即“看上去并不难看/反倒颇有味道”。"},
+                    {"text":"negligence","lemma":"negligence","ipa":"/ˈneɡ.lɪ.dʒəns/","pos":"n.","level":"advanced","cefr":"C1","meaning":"疏忽；不修边幅；随性漫不经心","note":"此处不带法律“过失”义，而是指对仪容打扮的漫不经心。"},
+                    {"text":"erect","lemma":"erect","ipa":"/ɪˈrekt/","pos":"adj.","level":"advanced","cefr":"C1","meaning":"挺拔的；笔直的","note":"修饰身姿 figure，衬托希斯克利夫冷峻阳刚的拜伦式英雄外形。"},
+                    {"text":"morose","lemma":"morose","ipa":"/məˈrəʊs/","pos":"adj.","level":"rare","cefr":"C2","meaning":"阴郁的；闷闷不乐且乖戾的","note":"GRE/经典文学核心词，精准浓缩希斯克利夫的哥特气质。"}
+                  ],
+                  phrases: [
+                    {"text":"in aspect","lemma":"in aspect","ipa":"/ɪn ˈæs.pekt/","pos":"phr.","level":"advanced","meaning":"从外貌上看；在外观上","note":"与紧随其后的 in dress and manners 构成交叉对照结构（Chiasmus）。"},
+                    {"text":"many a","lemma":"many a + 单数名词","ipa":"/ˈmen.i ə/","pos":"phr.","level":"advanced","meaning":"许多的（书面强调个体感）","note":"后接单数可数名词（many a country squire），比 many squires 更具文学韵味。"}
+                  ],
+                  xray: [
+                    {"text":"He","role":"subject"},
+                    {"text":"is","role":"verb"},
+                    {"text":"a dark-skinned gipsy","role":"object"},
+                    {"text":"in aspect,","role":"modifier"},
+                    {"text":"in dress and manners","role":"modifier"},
+                    {"text":"a gentleman:","role":"object"},
+                    {"text":"that is, as much a gentleman as many a country squire: rather slovenly, perhaps, yet not looking amiss with his negligence, because he has an erect and handsome figure; and rather morose.","role":"modifier"}
+                  ],
+                  syntax: {
+                    pattern: "主系表（交叉对称省略结构）+ 双冒号层层修正补充 + 原因从句 + 尾句转折定性",
+                    core: {"subject":"He","verb":"is","object":"a dark-skinned gipsy ..., [is] a gentleman（双表语对照）"},
+                    components: [
+                      {"tag":"交叉对偶","text":"a dark-skinned gipsy in aspect, in dress and manners a gentleman","desc":"采用 AB-BA 交错结构（名词+介词短语，介词短语+名词），突出身份与外貌的强烈反差。"},
+                      {"tag":"自我修正","text":"that is, as much a gentleman as many a country squire","desc":"用冒号与 that is 立即收窄“绅士”的标准，体现叙述者细致的阶层意识。"},
+                      {"tag":"分词让步 + 原因","text":"rather slovenly... yet not looking amiss..., because he has...","desc":"一连串形容词与分词短语构成素描式补述，末尾分号后以 and rather morose 一锤定音。"}
+                    ]
+                  },
+                  nuance: {"subtext":"“吉普赛人”暗示希斯克利夫出身不明的局外人身份，而“绅士”衣着则预示他历经神秘致富与阶级跃升的过往。","rhetoric":"交叉配对修辞（Chiasmus）叠加连环冒号/分号，模拟观察者边端详、边斟酌措辞的实时心理流动。","tone":"客观品评中夹杂着对野性英俊外表的隐隐欣赏。","cohesion":"完成对希斯克利夫的肖像定格，自然过渡到下文对他内心性格的揣测。"}
+                },
+                {
+                  id: "s6",
+                  en: "Possibly, some people might suspect him of a degree of under-bred pride; I have a sympathetic chord within that tells me it is nothing of the sort: I know, by instinct, his reserve springs from an aversion to showy displays of feeling—to manifestations of mutual kindliness.",
+                  zh: "也许有人会怀疑他带着几分缺乏教养的傲慢；但我内心有一根共鸣的弦告诉我，绝非如此：我凭直觉知道，他的矜持源于对浮夸情感流露的反感——源于对世俗客套温情的厌恶。",
+                  vocab: [
+                    {"text":"under-bred","lemma":"under-bred","ipa":"/ˌʌn.dəˈbred/","pos":"adj.","level":"rare","cefr":"C2","meaning":"缺乏教养的；出身低微粗俗的","note":"19世纪英国阶层话语中的尖锐贬义词，与 well-bred（教养良好）相对。"},
+                    {"text":"sympathetic","lemma":"sympathetic","ipa":"/ˌsɪm.pəˈθet.ɪk/","pos":"adj.","level":"advanced","cefr":"C1","meaning":"共鸣的；心意相通的","note":"a sympathetic chord 原指乐器物理共振的琴弦，比喻“心有灵犀的共鸣”。"},
+                    {"text":"reserve","lemma":"reserve","ipa":"/rɪˈzɜːrv/","pos":"n.","level":"advanced","cefr":"C1","meaning":"矜持；寡言克制；冷淡自持","note":"不可数名词，形容性格中不轻易敞开心扉的克制与冷漠。"},
+                    {"text":"aversion","lemma":"aversion","ipa":"/əˈvɜːr.ʒən/","pos":"n.","level":"advanced","cefr":"C1","meaning":"强烈的反感；厌恶","note":"常搭配介词 to（an aversion to sth.）。"},
+                    {"text":"showy","lemma":"showy","ipa":"/ˈʃəʊ.i/","pos":"adj.","level":"advanced","cefr":"C1","meaning":"浮夸的；爱炫耀卖弄的","note":"带有鲜明贬义，指刻意做给外人看的热情或排场。"},
+                    {"text":"manifestations","lemma":"manifestation","ipa":"/ˌmæn.ɪ.feˈsteɪ.ʃən/","pos":"n.","level":"rare","cefr":"C2","meaning":"显露；表露；外在表现","note":"正式书面词，与前文的 displays 形成同义递进。"}
+                  ],
+                  phrases: [
+                    {"text":"nothing of the sort","lemma":"nothing of the sort","ipa":"/ˈnʌθ.ɪŋ əv ðə sɔːrt/","pos":"phr.","level":"advanced","meaning":"绝非如此；根本不是那么回事","note":"语气坚决的反驳习语，凸显叙述者对自我判断的盲目自信。"},
+                    {"text":"springs from","lemma":"spring from","ipa":"/sprɪŋz frɒm/","pos":"phr. v.","level":"advanced","meaning":"源于；起因于","note":"比 come from 更典雅，常用于追溯情感、偏见或性格的深层根源。"}
+                  ],
+                  xray: [
+                    {"text":"Possibly, some people might suspect him of a degree of under-bred pride;","role":"modifier"},
+                    {"text":"I","role":"subject"},
+                    {"text":"have","role":"verb"},
+                    {"text":"a sympathetic chord within","role":"object"},
+                    {"text":"that tells me it is nothing of the sort:","role":"modifier"},
+                    {"text":"I","role":"subject"},
+                    {"text":"know,","role":"verb"},
+                    {"text":"by instinct,","role":"modifier"},
+                    {"text":"his reserve springs from an aversion to showy displays of feeling—to manifestations of mutual kindliness.","role":"object"}
+                  ],
+                  syntax: {
+                    pattern: "三段式分号/冒号递进句：他人猜测（让步）; 自我直觉反驳 : 具体心理归因",
+                    core: {"subject":"I / I","verb":"have / know","object":"a sympathetic chord within / [that] his reserve springs from an aversion..."},
+                    components: [
+                      {"tag":"让步对比","text":"Possibly, some people might suspect him of...","desc":"先立“世人”的靶子，反衬“我”的独具慧眼。"},
+                      {"tag":"定语从句","text":"that tells me it is nothing of the sort","desc":"修饰 a sympathetic chord within，把内心共鸣拟人化为发声的倾诉者。"},
+                      {"tag":"平行介词补足","text":"to showy displays of feeling—to manifestations of mutual kindliness","desc":"破折号后的 to... 平行重申 aversion 的对象，语气层层加重。"}
+                    ]
+                  },
+                  nuance: {"subtext":"极其精妙的“不可靠叙述者”笔法：其实“世人”的怀疑反而更接近真相，洛克伍德的“直觉”纯粹是自我投射。","rhetoric":"音乐隐喻（sympathetic chord）与三段对比结构，把荒谬的误解说得头头是道。","tone":"笃定、自负，带着文人式的过度解读。","cohesion":"由外貌素描深入心理揣测，并为下一句更进一步的武断下定义铺路。"}
+                },
+                {
+                  id: "s7",
+                  en: "He'll love and hate equally under cover, and esteem it a species of impertinence to be loved or hated again.",
+                  zh: "他无论爱还是恨，都同样藏在心底深处，并且会把别人回报的爱或恨，视作一种唐突的无礼。",
+                  vocab: [
+                    {"text":"esteem","lemma":"esteem","ipa":"/ɪˈstiːm/","pos":"v.","level":"rare","cefr":"C2","meaning":"视作；认为（古雅正式用法）","note":"esteem + it + 宾补 + to do，意为“将做某事视作……”，比 consider 更加书面庄重。"},
+                    {"text":"species","lemma":"species","ipa":"/ˈspiː.ʃiːz/","pos":"n.","level":"advanced","cefr":"C1","meaning":"一种；一类（修辞性用法）","note":"a species of + 抽象名词，意为“某种程度的 / 某种形式的”，极具19世纪散文风格。"},
+                    {"text":"impertinence","lemma":"impertinence","ipa":"/ɪmˈpɜːr.tɪ.nəns/","pos":"n.","level":"rare","cefr":"C2","meaning":"冒犯；无礼；越界唐突","note":"指缺乏分寸感、逾越社交界限的冒昧之举。"}
+                  ],
+                  phrases: [
+                    {"text":"under cover","lemma":"under cover","ipa":"/ˈʌn.dər ˈkʌv.ər/","pos":"phr.","level":"advanced","meaning":"秘密地；深藏不露地","note":"此处指将炽烈情感隐藏在冷峻表象之下，不轻易外泄。"}
+                  ],
+                  xray: [
+                    {"text":"He'll","role":"subject"},
+                    {"text":"love and hate","role":"verb"},
+                    {"text":"equally under cover, and","role":"modifier"},
+                    {"text":"esteem","role":"verb"},
+                    {"text":"it a species of impertinence to be loved or hated again.","role":"object"}
+                  ],
+                  syntax: {
+                    pattern: "主语 + 并列双谓语（情态动词 will 表习惯推断 + 形式宾语 it 结构）",
+                    core: {"subject":"He","verb":"'ll love and hate ... and [will] esteem","object":"it [形式宾语] + a species of impertinence [宾补] + to be loved or hated again [真正宾语]"},
+                    components: [
+                      {"tag":"推测性 will","text":"He'll love and hate","desc":"此处 will 不表将来，而是表示对某人一贯性情与行为习惯的笃定推断。"},
+                      {"tag":"形式宾语结构","text":"esteem it a species of impertinence to be loved or hated again","desc":"it 占位，真正宾语是被动不定式短语 to be loved or hated again，避免句子头重脚轻。"}
+                    ]
+                  },
+                  nuance: {"subtext":"极具格言感的心理断语——讽刺的是，希斯克利夫爱得炽烈而公开、恨得毫不遮掩，恰恰与洛克伍德的精妙剖析完全相反！","rhetoric":"正反对称（love and hate / to be loved or hated again）形成警句般的音韵节奏。","tone":"胸有成竹、像心理学家一样侃侃而谈。","cohesion":"把前一句的心理推演推向极致，随后紧接一句突然的“急刹车”自我反省。"}
+                }
+              ],
+              [
+                {
+                  id: "s8",
+                  en: "No, I'm running on too fast: I bestow my own attributes over-liberally on him.",
+                  zh: "不，我扯得太远了：我把自己身上的特质过于慷慨地硬安到他头上了。",
+                  vocab: [
+                    {"text":"bestow","lemma":"bestow","ipa":"/bɪˈstəʊ/","pos":"v.","level":"rare","cefr":"C2","meaning":"赐予；赋予；把……加诸于","note":"常见搭配 bestow sth. on/upon sb.，带有庄重甚至略带自嘲的仪式感。"},
+                    {"text":"attributes","lemma":"attribute","ipa":"/ˈæt.rɪ.bjuːt/","pos":"n.","level":"advanced","cefr":"C1","meaning":"特质；品性；属性","note":"注意作名词时重音在第一音节 /ˈæt-/，作动词时在第二音节 /əˈtrɪb-/。"},
+                    {"text":"over-liberally","lemma":"over-liberally","ipa":"/ˌəʊ.vərˈlɪb.ər.əl.i/","pos":"adv.","level":"advanced","cefr":"C2","meaning":"过于慷慨地；过度随意地","note":"合成副词，幽默地自嘲“把自己的性格特点白送给人家太多了”。"}
+                  ],
+                  phrases: [
+                    {"text":"running on","lemma":"run on","ipa":"/ˈrʌn.ɪŋ ɒn/","pos":"phr. v.","level":"advanced","meaning":"喋喋不休；思绪信马由缰地说下去","note":"口语色彩自然，体现日记书写过程中忽然顿悟的自省瞬间。"}
+                  ],
+                  xray: [
+                    {"text":"No,","role":"modifier"},
+                    {"text":"I'm","role":"subject"},
+                    {"text":"running on","role":"verb"},
+                    {"text":"too fast:","role":"modifier"},
+                    {"text":"I","role":"subject"},
+                    {"text":"bestow","role":"verb"},
+                    {"text":"my own attributes","role":"object"},
+                    {"text":"over-liberally on him.","role":"modifier"}
+                  ],
+                  syntax: {
+                    pattern: "感叹打断 + 现在进行时短句 + 冒号解释（主谓宾 + 状语）",
+                    core: {"subject":"I / I","verb":"'m running on / bestow","object":"my own attributes（第二分句宾语）"},
+                    components: [
+                      {"tag":"冒号释因","text":"I bestow my own attributes over-liberally on him","desc":"具体点明为什么说自己“说得太快太远”，形成轻微自嘲。"}
+                    ]
+                  },
+                  nuance: {"subtext":"洛克伍德虽有一瞬的清醒自省，但“bestow（赐予）”一词仍不经意泄露了他隐秘的自恋——仿佛他的性格是值得赠予他人的美德。","rhetoric":"大词小用（bestow ... over-liberally），制造细腻的喜剧自嘲效果。","tone":"故作谦逊的自我调侃。","cohesion":"承上启下的转折句，将叙事焦点从希斯克利夫拉回洛克伍德自己的往事。"}
+                },
+                {
+                  id: "s9",
+                  en: "Mr. Heathcliff may have entirely dissimilar reasons for keeping his hand out of the way when he meets a would-be acquaintance, to those which actuate me.",
+                  zh: "希斯克利夫先生在遇见想要结交他的人时把手藏开，其背后的原因，也许与驱使我如此行事的理由截然不同。",
+                  vocab: [
+                    {"text":"dissimilar","lemma":"dissimilar","ipa":"/dɪˈsɪm.ɪ.lər/","pos":"adj.","level":"advanced","cefr":"C1","meaning":"截然不同的；不相似的","note":"注意其远距离搭配介词 to（dissimilar ... to those ...），阅读长句时需精准找回搭配伙伴。"},
+                    {"text":"would-be","lemma":"would-be","ipa":"/ˈwʊd.bi/","pos":"adj.","level":"advanced","cefr":"C1","meaning":"企图成为……的；有意结交的","note":"作前置定语，a would-be acquaintance 即“热切想与他套近乎的新熟人”。"},
+                    {"text":"acquaintance","lemma":"acquaintance","ipa":"/əˈkweɪn.təns/","pos":"n.","level":"advanced","cefr":"C1","meaning":"相识之人；泛泛之交","note":"区别于密友 friend，指仅止于点头之交或初识的熟人。"},
+                    {"text":"actuate","lemma":"actuate","ipa":"/ˈæk.tʃu.eɪt/","pos":"v.","level":"rare","cefr":"C2","meaning":"驱使；激起（某人采取行动）","note":"正式文学及哲学用词，比 motivate 更强调内在性情或冲动的机械式驱动力。"}
+                  ],
+                  phrases: [
+                    {"text":"keeping his hand out of the way","lemma":"keep ... out of the way","ipa":"/ˈkiː.pɪŋ hɪz hænd aʊt əv ðə weɪ/","pos":"phr.","level":"advanced","meaning":"把手缩开；避免碍事或接触","note":"呼应前文“把手指藏进马甲”，委婉描绘对方拒绝握手寒暄的动作。"}
+                  ],
+                  xray: [
+                    {"text":"Mr. Heathcliff","role":"subject"},
+                    {"text":"may have","role":"verb"},
+                    {"text":"entirely dissimilar reasons","role":"object"},
+                    {"text":"for keeping his hand out of the way when he meets a would-be acquaintance, to those which actuate me.","role":"modifier"}
+                  ],
+                  syntax: {
+                    pattern: "主谓宾 + 远距离分隔结构（dissimilar ... to those + 定语从句）",
+                    core: {"subject":"Mr. Heathcliff","verb":"may have","object":"entirely dissimilar reasons"},
+                    components: [
+                      {"tag":"远距分隔搭配","text":"dissimilar [reasons ...] to those","desc":"中间被长介词短语和时间从句隔开，精读时需将 dissimilar 与句尾的 to those 瞬间配对。"},
+                      {"tag":"原因介词短语","text":"for keeping his hand out of the way when he meets a would-be acquaintance","desc":"修饰 reasons，内部嵌套 when 时间状语从句。"},
+                      {"tag":"替代指代 + 定语从句","text":"those which actuate me","desc":"those 指代前文的 reasons，避免重复；which 引导定语从句说明“驱使我的理由”。"}
+                    ]
+                  },
+                  nuance: {"subtext":"全句结构绕弯且克制，恰如洛克伍德本人迂回拘谨的社交心理。","rhetoric":"经典的英语“长距离分隔”句法，是检验长难句主干抓拍能力的绝佳标本。","tone":"理性克制，带有一丝欲言又止的铺垫意味。","cohesion":"引出最后一句洛克伍德关于自己性格怪癖与旧日恋情插曲的自白。"}
+                },
+                {
+                  id: "s10",
+                  en: "Let me hope my constitution is almost peculiar: my dear mother used to say I should never have a comfortable home; and only last summer I proved myself perfectly unworthy of one.",
+                  zh: "但愿我这种性情近乎绝无仅有吧：我亲爱的母亲过去常说，我这辈子都难有一个安稳舒心的家；而就在去年夏天，我便亲身证明了自己完全配不上那样一个家。",
+                  vocab: [
+                    {"text":"constitution","lemma":"constitution","ipa":"/ˌkɒn.stɪˈtjuː.ʃən/","pos":"n.","level":"advanced","cefr":"C1","meaning":"天性；气质禀赋；体质","note":"熟词僻义！此处并非“宪法”，而是指人天生的“性情构造与心理禀赋”。"},
+                    {"text":"peculiar","lemma":"peculiar","ipa":"/pɪˈkjuː.li.ər/","pos":"adj.","level":"rare","cefr":"C2","meaning":"独一无二的；特有的（非仅指“古怪”）","note":"在经典英语中常表“唯我独有、绝无仅有”，洛克伍德祈祷世上别有第二个像他一样拧巴的人。"},
+                    {"text":"unworthy","lemma":"unworthy","ipa":"/ʌnˈwɜːr.ði/","pos":"adj.","level":"advanced","cefr":"C1","meaning":"配不上的；不值得拥有的","note":"固定搭配 be unworthy of sth.，作宾语补足语修饰 myself。"}
+                  ],
+                  phrases: [
+                    {"text":"used to","lemma":"used to do","ipa":"/juːst tuː/","pos":"phr.","level":"core","meaning":"过去常常","note":"回忆母亲的旧日预言，营造淡淡的怀旧与自责感。"}
+                  ],
+                  xray: [
+                    {"text":"Let me hope my constitution is almost peculiar:","role":"modifier"},
+                    {"text":"my dear mother","role":"subject"},
+                    {"text":"used to say","role":"verb"},
+                    {"text":"I should never have a comfortable home;","role":"object"},
+                    {"text":"and only last summer","role":"modifier"},
+                    {"text":"I","role":"subject"},
+                    {"text":"proved","role":"verb"},
+                    {"text":"myself perfectly unworthy of one.","role":"object"}
+                  ],
+                  syntax: {
+                    pattern: "祈使引语 + 冒号展开（双分号并列句：过去预言 + 过去印证）",
+                    core: {"subject":"my dear mother / I","verb":"used to say / proved","object":"[that] I should never have a comfortable home / myself [宾语] + perfectly unworthy of one [宾补]"},
+                    components: [
+                      {"tag":"过去将来时","text":"I should never have a comfortable home","desc":"英式经典用法中，第一人称间接引语的过去将来时常用 should（而非 would）。"},
+                      {"tag":"复合宾语","text":"proved myself perfectly unworthy of one","desc":"prove + 反身代词 + 形容词短语作宾补；句末 one 优雅替代 a comfortable home。"}
+                    ]
+                  },
+                  nuance: {"subtext":"洛克伍德曾因面对心仪女孩的示好时缩回冰冷的壳里而错失姻缘——这一坦白既制造了悬念，也完美刻画了他懦弱敏感的性格底色。","rhetoric":"先抛感叹，再用母亲预言与自身经历形成“预言—应验”的闭环结构。","tone":"略带自嘲与懊悔的温和叹息，节奏舒缓而留有悬念。","cohesion":"自然收束本段关于“孤僻性格”的自我剖析，引出下文海滨邂逅的回忆插曲。"}
+                }
+              ]
+            ]
+          }
+        ]
+      };
+
+      /* ---------------------------------------------------------
+         2. AI PREPROCESSING PROMPT TEMPLATE
+         --------------------------------------------------------- */
+      const AI_PROMPT_TEMPLATE = `你是一位精通英美文学、CEFR 词汇分级与英语长难句句法分析的语言学专家。
+请将我接下来提供的英文原版书章节/文章，严格转换成符合以下 JSON Schema 的精读数据包（只输出纯 JSON，不要包含 Markdown 代码块之外的多余解释）：
+
+{
+  "title": "书名（英文）",
+  "author": "作者名",
+  "year": "出版年份或来源",
+  "chapters": [
+    {
+      "id": "ch-1",
+      "title": "章节标题",
+      "paragraphs": [
+        [
+          {
+            "id": "s1",
+            "en": "完整的英文原句（保留所有原始标点）",
+            "zh": "信达雅的地道中文翻译",
+            "vocab": [
+              {
+                "text": "句子中出现的原词形（精确匹配 en 中的单词）",
+                "lemma": "词汇原形",
+                "ipa": "/音标/",
+                "pos": "词性如 n. / v. / adj. / adv.",
+                "level": "rare（生僻/古旧/低频 C2+）或 advanced（中高阶核心词 B2-C1）",
+                "cefr": "B2 / C1 / C2",
+                "meaning": "结合当前语境的精炼中文释义（2~8字，用于行内括号显示）",
+                "note": "结合上下文的词义辨析、熟词僻义或文化背景说明"
+              }
+            ],
+            "phrases": [
+              {
+                "text": "句中连续出现的固定搭配/习语/动词短语（精确匹配 en）",
+                "lemma": "短语原型",
+                "ipa": "/短语音标/",
+                "pos": "phr. 或 phr. v.",
+                "level": "rare 或 advanced",
+                "meaning": "当前语境下的精炼中文释义",
+                "note": "短语用法、搭配习惯或修辞效果说明"
+              }
+            ],
+            "xray": [
+              { "text": "按顺序切分原句的片段，拼合后与 en 一致", "role": "subject | verb | object | modifier" }
+            ],
+            "syntax": {
+              "pattern": "一句话概括本句核心句型结构",
+              "core": {
+                "subject": "核心主语",
+                "verb": "核心谓语",
+                "object": "核心宾语或表语（若不及物请注明）"
+              },
+              "components": [
+                { "tag": "语法成分标签（如 定语从句 / 非谓语状语 / 倒装结构 / 同位语）", "text": "对应英文片段", "desc": "清晰的句法作用解析" }
+              ]
+            },
+            "nuance": {
+              "subtext": "作者的潜台词、言外之意或人物心理剖析",
+              "rhetoric": "修辞手法与语言艺术（比喻、反讽、排比、节奏等）",
+              "tone": "情感色彩与叙述语气",
+              "cohesion": "本句与上下文的逻辑衔接作用"
+            }
+          }
+        ]
+      ]
+    }
+  ]
+}
+
+【严格要求】
+1. 忠实保留原文每一句话与自然段结构（paragraphs 是二维数组：外层是自然段，内层是该段中的句子对象）。
+2. vocab 中的 level 必须精准区分 rare（生僻/古旧/极低频）与 advanced（中高阶核心词），避免把基础词标为 rare。
+3. phrases 与 vocab 的 text 必须精确出现在 en 中，且两者尽量不要互相重叠。
+4. xray 数组中的 role 只能是 subject（主语）、verb（谓语）、object（宾语/表语）、modifier（从句/状语/插入语等修饰成分）。
+5. 确保输出为 100% 可被 JSON.parse 解析的合法 JSON。
+
+以下是待解析的英文原文：
+【请在此粘贴你的英文文章或小说章节】`;
+
+      /* ---------------------------------------------------------
+         3. STATE MANAGEMENT & LOCAL STORAGE
+         --------------------------------------------------------- */
+      const STORAGE_KEY = 'lexifolio_app_state_v1';
+
+      const DEFAULT_STATE = {
+        books: [DEMO_BOOK],
+        vocab: [],
+        progress: {
+          bookId: DEMO_BOOK.id,
+          chapterId: DEMO_BOOK.chapters[0].id,
+          sentenceId: 's1',
+          studiedSentences: {} // key: `${bookId}:${chapterId}:${sentenceId}` -> true
+        },
+        settings: {
+          theme: 'parchment',     // parchment | dark | sage
+          mode: 'rare',           // original | rare | intensive
+          fontSize: 19,           // 16 - 24
+          lineHeight: 1.85,       // 1.6 - 2.4
+          accent: 'en-US',        // en-US | en-GB
+          showSavedMarks: true,
+          speechRate: 1.0,        // 0.75 | 1.0
+          speechLoop: false
+        },
+        stats: {
+          studySeconds: 0,
+          sessions: 1
+        }
+      };
+
+      let state = loadState();
+
+      // Ephemeral UI State
+      let ui = {
+        translationRevealed: false,
+        xrayEnabled: false,
+        vocabSelfTest: false,
+        popoverOpen: false,
+        mobileSheetOpen: false,
+        isSpeaking: false,
+        speechLoopToken: 0,
+        speechLoopTimer: null,
+        availableVoices: []
+      };
+
+      function deepClone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return deepClone(DEFAULT_STATE);
+          const parsed = JSON.parse(raw);
+          const merged = {
+            books: Array.isArray(parsed.books) && parsed.books.length > 0 ? parsed.books : [deepClone(DEMO_BOOK)],
+            vocab: Array.isArray(parsed.vocab) ? parsed.vocab : [],
+            progress: Object.assign(deepClone(DEFAULT_STATE.progress), parsed.progress || {}),
+            settings: Object.assign(deepClone(DEFAULT_STATE.settings), parsed.settings || {}),
+            stats: Object.assign(deepClone(DEFAULT_STATE.stats), parsed.stats || {})
+          };
+          merged.stats.sessions = (merged.stats.sessions || 0) + 1;
+          return merged;
+        } catch (err) {
+          console.warn('Failed to load state from localStorage:', err);
+          return deepClone(DEFAULT_STATE);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('本地存储空间不足，请先导出备份包', 'error');
+        }
+      }
+
+      /* ---------------------------------------------------------
+         4. HELPERS & DATA SELECTORS
+         --------------------------------------------------------- */
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getCurrentBook() {
+        return state.books.find(b => b.id === state.progress.bookId) || state.books[0];
+      }
+
+      function getCurrentChapter() {
+        const book = getCurrentBook();
+        return book.chapters.find(c => c.id === state.progress.chapterId) || book.chapters[0];
+      }
+
+      function getFlatSentences(chapter = getCurrentChapter()) {
+        const list = [];
+        (chapter.paragraphs || []).forEach((para, pIdx) => {
+          (para || []).forEach(s => list.push({ ...s, _pIdx: pIdx }));
+        });
+        return list;
+      }
+
+      function getCurrentSentence() {
+        const list = getFlatSentences();
+        return list.find(s => s.id === state.progress.sentenceId) || list[0] || null;
+      }
+
+      function getSentenceStudyKey(bookId, chapterId, sentenceId) {
+        return `${bookId}:${chapterId}:${sentenceId}`;
+      }
+
+      function isSentenceStudied(sentenceId) {
+        const book = getCurrentBook();
+        const ch = getCurrentChapter();
+        return Boolean(state.progress.studiedSentences[getSentenceStudyKey(book.id, ch.id, sentenceId)]);
+      }
+
+      function normalizeWordKey(str) {
+        return String(str || '').trim().toLowerCase().replace(/[’‘]/g, "'");
+      }
+
+      function isWordSaved(textOrLemma) {
+        const key = normalizeWordKey(textOrLemma);
+        return state.vocab.some(v => normalizeWordKey(v.word) === key || normalizeWordKey(v.lemma) === key);
+      }
+
+      function findSavedVocabIndex(word, lemma) {
+        const k1 = normalizeWordKey(word);
+        const k2 = normalizeWordKey(lemma || word);
+        return state.vocab.findIndex(v => normalizeWordKey(v.word) === k1 || normalizeWordKey(v.lemma) === k2);
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'toast-item px-4 py-2 rounded-full text-xs font-medium shadow-lg border theme-border flex items-center gap-2';
+        if (type === 'error') {
+          el.style.backgroundColor = '#991B1B';
+          el.style.color = '#FEF2F2';
+        } else {
+          el.style.backgroundColor = 'var(--ink-primary)';
+          el.style.color = 'var(--bg-page)';
+        }
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2300);
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      /* ---------------------------------------------------------
+         5. WEB SPEECH API (US / UK + SPEED + SINGLE LOOP)
+         --------------------------------------------------------- */
+      function initVoices() {
+        if (!('speechSynthesis' in window)) return;
+        const load = () => {
+          ui.availableVoices = window.speechSynthesis.getVoices() || [];
+        };
+        load();
+        if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+          window.speechSynthesis.onvoiceschanged = load;
+        }
+      }
+
+      function pickVoice(accent) {
+        const voices = ui.availableVoices.length ? ui.availableVoices : (window.speechSynthesis ? window.speechSynthesis.getVoices() : []);
+        if (!voices || !voices.length) return null;
+        const target = accent.toLowerCase(); // 'en-us' or 'en-gb'
+        const preferredNames = target === 'en-us'
+          ? ['Google US English', 'Samantha', 'Alex', 'Aria', 'Jenny', 'Microsoft Zira']
+          : ['Google UK English Female', 'Google UK English Male', 'Daniel', 'Serena', 'Sonia', 'Libby'];
+
+        for (const name of preferredNames) {
+          const found = voices.find(v => v.name && v.name.includes(name));
+          if (found) return found;
+        }
+        const exactLang = voices.find(v => (v.lang || '').toLowerCase().replace('_', '-') === target);
+        if (exactLang) return exactLang;
+        return voices.find(v => (v.lang || '').toLowerCase().startsWith('en')) || null;
+      }
+
+      function stopSpeech() {
+        ui.speechLoopToken += 1;
+        if (ui.speechLoopTimer) {
+          clearTimeout(ui.speechLoopTimer);
+          ui.speechLoopTimer = null;
+        }
+        ui.isSpeaking = false;
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        updateSpeechPlayButtonUI();
+      }
+
+      function speakText(text, options = {}) {
+        if (!('speechSynthesis' in window)) {
+          showToast('当前浏览器不支持 Web Speech 语音朗读', 'error');
+          return;
+        }
+        const {
+          accent = state.settings.accent,
+          rate = 1.0,
+          loop = false,
+          isSentence = false
+        } = options;
+
+        stopSpeech();
+        const token = ++ui.speechLoopToken;
+
+        const playOnce = () => {
+          if (token !== ui.speechLoopToken) return;
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = accent;
+          utter.rate = rate;
+          const voice = pickVoice(accent);
+          if (voice) utter.voice = voice;
+
+          utter.onstart = () => {
+            if (token !== ui.speechLoopToken) return;
+            if (isSentence) {
+              ui.isSpeaking = true;
+              updateSpeechPlayButtonUI();
+            }
+          };
+
+          utter.onend = () => {
+            if (token !== ui.speechLoopToken) return;
+            if (isSentence && loop && state.settings.speechLoop) {
+              ui.speechLoopTimer = setTimeout(playOnce, 480);
+            } else {
+              ui.isSpeaking = false;
+              updateSpeechPlayButtonUI();
+            }
+          };
+
+          utter.onerror = () => {
+            if (token !== ui.speechLoopToken) return;
+            ui.isSpeaking = false;
+            updateSpeechPlayButtonUI();
+          };
+
+          try {
+            window.speechSynthesis.speak(utter);
+          } catch (_) {
+            ui.isSpeaking = false;
+            updateSpeechPlayButtonUI();
+          }
+        };
+
+        playOnce();
+      }
+
+      function toggleSpeakCurrentSentence() {
+        const sent = getCurrentSentence();
+        if (!sent) return;
+        if (ui.isSpeaking) {
+          stopSpeech();
+        } else {
+          speakText(sent.en, {
+            accent: state.settings.accent,
+            rate: state.settings.speechRate,
+            loop: state.settings.speechLoop,
+            isSentence: true
+          });
+        }
+      }
+
+      function updateSpeechPlayButtonUI() {
+        const btn = document.getElementById('btn-wb-play');
+        if (!btn) return;
+        if (ui.isSpeaking) {
+          btn.innerHTML = `<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span>停止朗读</span>`;
+        } else {
+          btn.innerHTML = `<i data-lucide="volume-2" class="w-3.5 h-3.5"></i><span>朗读整句 (R)</span>`;
+        }
+        refreshIcons();
+      }
+
+      /* ---------------------------------------------------------
+         6. SENTENCE TOKENIZER (PHRASES + VOCAB + X-RAY ROLES)
+         --------------------------------------------------------- */
+      function isWordChar(ch) {
+        return !!ch && /[A-Za-z0-9'’-]/.test(ch);
+      }
+
+      function computeXrayRoleMap(en, xrayList) {
+        const roles = new Array(en.length).fill('modifier');
+        if (!Array.isArray(xrayList) || !xrayList.length) {
+          return roles.fill('none');
+        }
+        let cursor = 0;
+        const lowerEn = en.toLowerCase();
+        xrayList.forEach(seg => {
+          if (!seg || !seg.text) return;
+          const role = ['subject', 'verb', 'object', 'modifier'].includes(seg.role) ? seg.role : 'modifier';
+          let idx = en.indexOf(seg.text, cursor);
+          if (idx === -1) {
+            idx = lowerEn.indexOf(seg.text.toLowerCase(), cursor);
+          }
+          if (idx === -1) {
+            idx = lowerEn.indexOf(seg.text.toLowerCase());
+          }
+          if (idx !== -1) {
+            for (let i = idx; i < Math.min(en.length, idx + seg.text.length); i++) {
+              roles[i] = role;
+            }
+            cursor = idx + seg.text.length;
+          }
+        });
+        return roles;
+      }
+
+      function getDominantRole(roleMap, start, end) {
+        const counts = { subject: 0, verb: 0, object: 0, modifier: 0, none: 0 };
+        for (let i = start; i < end; i++) {
+          const r = roleMap[i] || 'none';
+          counts[r] = (counts[r] || 0) + 1;
+        }
+        if (counts.verb > 0 && counts.verb >= counts.subject && counts.verb >= counts.object) return 'verb';
+        if (counts.subject > 0 && counts.subject >= counts.object) return 'subject';
+        if (counts.object > 0) return 'object';
+        if (counts.modifier > 0) return 'modifier';
+        return 'none';
+      }
+
+      function findMatchRange(en, targetText, occupied) {
+        if (!targetText) return null;
+        const lowerEn = en.toLowerCase();
+        const lowerTarget = targetText.toLowerCase();
+        let searchFrom = 0;
+
+        while (searchFrom < en.length) {
+          const idx = lowerEn.indexOf(lowerTarget, searchFrom);
+          if (idx === -1) return null;
+          const end = idx + targetText.length;
+
+          // Verify word boundaries
+          const leftOk = idx === 0 || !isWordChar(en[idx - 1]);
+          const rightOk = end === en.length || !isWordChar(en[end]);
+
+          if (leftOk && rightOk) {
+            let clash = false;
+            for (let i = idx; i < end; i++) {
+              if (occupied[i]) { clash = true; break; }
+            }
+            if (!clash) return { start: idx, end };
+          }
+          searchFrom = idx + 1;
+        }
+        return null;
+      }
+
+      function renderSentenceInnerHTML(sentence) {
+        const en = sentence.en || '';
+        const roleMap = computeXrayRoleMap(en, sentence.xray);
+        const occupied = new Array(en.length).fill(false);
+        const annotations = [];
+
+        // 1. Match Phrases first (sorted longest-first)
+        const phrases = [...(sentence.phrases || [])].sort((a, b) => (b.text || '').length - (a.text || '').length);
+        phrases.forEach((p, idx) => {
+          const range = findMatchRange(en, p.text, occupied);
+          if (range) {
+            for (let i = range.start; i < range.end; i++) occupied[i] = true;
+            annotations.push({ type: 'phrase', index: idx, data: p, ...range });
+          }
+        });
+
+        // 2. Match Vocab words next (sorted longest-first)
+        const vocabs = [...(sentence.vocab || [])].sort((a, b) => (b.text || '').length - (a.text || '').length);
+        vocabs.forEach((v, idx) => {
+          const range = findMatchRange(en, v.text, occupied);
+          if (range) {
+            for (let i = range.start; i < range.end; i++) occupied[i] = true;
+            annotations.push({ type: 'vocab', index: idx, data: v, ...range });
+          }
+        });
+
+        // 3. Match remaining clickable plain English words
+        const wordRegex = /[A-Za-z]+(?:['’-][A-Za-z]+)*/g;
+        let match;
+        while ((match = wordRegex.exec(en)) !== null) {
+          const start = match.index;
+          const end = start + match[0].length;
+          let clash = false;
+          for (let i = start; i < end; i++) {
+            if (occupied[i]) { clash = true; break; }
+          }
+          if (!clash) {
+            for (let i = start; i < end; i++) occupied[i] = true;
+            annotations.push({ type: 'plain', data: { text: match[0] }, start, end });
+          }
+        }
+
+        annotations.sort((a, b) => a.start - b.start);
+
+        let html = '';
+        let pos = 0;
+
+        const appendPlainSlice = (from, to) => {
+          if (from >= to) return;
+          // Group contiguous xray roles for clean DOM
+          let segStart = from;
+          let currentRole = roleMap[from] || 'none';
+          for (let i = from + 1; i <= to; i++) {
+            const nextRole = i < to ? (roleMap[i] || 'none') : null;
+            if (nextRole !== currentRole) {
+              const sliceText = en.slice(segStart, i);
+              if (currentRole === 'none') {
+                html += escapeHtml(sliceText);
+              } else {
+                html += `<span class="xray-seg" data-xray="${currentRole}">${escapeHtml(sliceText)}</span>`;
+              }
+              segStart = i;
+              currentRole = nextRole;
+            }
+          }
+        };
+
+        annotations.forEach(ann => {
+          appendPlainSlice(pos, ann.start);
+          const surface = en.slice(ann.start, ann.end);
+          const role = getDominantRole(roleMap, ann.start, ann.end);
+
+          if (ann.type === 'phrase') {
+            const d = ann.data;
+            const saved = isWordSaved(d.lemma || d.text) ? ' is-saved-word' : '';
+            const level = d.level === 'rare' ? 'rare' : 'advanced';
+            html += `<span class="phrase-token xray-seg${saved}" data-xray="${role}" data-token-type="phrase" data-sentence-id="${escapeHtml(sentence.id)}" data-token-key="${escapeHtml(d.text)}">${escapeHtml(surface)}</span>`;
+            if (d.meaning) {
+              html += `<span class="inline-gloss" data-level="${level}">(${escapeHtml(d.meaning)})</span>`;
+            }
+          } else if (ann.type === 'vocab') {
+            const d = ann.data;
+            const saved = isWordSaved(d.lemma || d.text) ? ' is-saved-word' : '';
+            const level = d.level === 'rare' ? 'rare' : (d.level === 'advanced' ? 'advanced' : 'core');
+            html += `<span class="word-token xray-seg${saved}" data-xray="${role}" data-token-type="vocab" data-sentence-id="${escapeHtml(sentence.id)}" data-token-key="${escapeHtml(d.text)}">${escapeHtml(surface)}</span>`;
+            if ((level === 'rare' || level === 'advanced') && d.meaning) {
+              html += `<span class="inline-gloss" data-level="${level}">(${escapeHtml(d.meaning)})</span>`;
+            }
+          } else {
+            const saved = isWordSaved(surface) ? ' is-saved-word' : '';
+            html += `<span class="word-token xray-seg${saved}" data-xray="${role}" data-token-type="plain" data-sentence-id="${escapeHtml(sentence.id)}" data-token-key="${escapeHtml(surface)}">${escapeHtml(surface)}</span>`;
+          }
+
+          pos = ann.end;
+        });
+
+        appendPlainSlice(pos, en.length);
+
+        // Append subtle end-of-sentence inspect trigger
+        html += `<span class="sentence-trigger" data-inspect-sentence="${escapeHtml(sentence.id)}" title="点击精读本句">✦</span>`;
+        return html;
+      }
+
+      /* ---------------------------------------------------------
+         7. RENDERERS: READER, WORKBENCH, POPOVER, MODALS
+         --------------------------------------------------------- */
+      function applyThemeAndTypography() {
+        document.documentElement.setAttribute('data-theme', state.settings.theme);
+        document.documentElement.style.setProperty('--reader-font-size', `${state.settings.fontSize}px`);
+        document.documentElement.style.setProperty('--reader-line-height', `${state.settings.lineHeight}`);
+
+        const readerContainer = document.getElementById('reader-container');
+        readerContainer.classList.remove('mode-original', 'mode-rare', 'mode-intensive');
+        readerContainer.classList.add(`mode-${state.settings.mode}`);
+        readerContainer.classList.toggle('hide-saved-marks', !state.settings.showSavedMarks);
+
+        // Update Segmented Control active button
+        document.querySelectorAll('.segmented-btn').forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.mode === state.settings.mode);
+        });
+
+        // Update Settings Modal controls
+        document.querySelectorAll('.theme-choice-btn').forEach(btn => {
+          const active = btn.dataset.themeChoice === state.settings.theme;
+          btn.style.borderColor = active ? 'var(--accent)' : 'transparent';
+        });
+
+        document.querySelectorAll('.accent-choice-btn').forEach(btn => {
+          const active = btn.dataset.accentChoice === state.settings.accent;
+          btn.classList.toggle('theme-bg-card', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('theme-ink', active);
+          btn.classList.toggle('theme-ink-muted', !active);
+        });
+
+        document.getElementById('setting-fontsize').value = state.settings.fontSize;
+        document.getElementById('setting-fontsize-val').textContent = `${state.settings.fontSize}px`;
+        document.getElementById('setting-lineheight').value = state.settings.lineHeight;
+        document.getElementById('setting-lineheight-val').textContent = Number(state.settings.lineHeight).toFixed(2);
+        document.getElementById('setting-show-saved').checked = state.settings.showSavedMarks;
+      }
+
+      function renderReader() {
+        const book = getCurrentBook();
+        const chapter = getCurrentChapter();
+        const sentences = getFlatSentences(chapter);
+
+        // Ensure valid selected sentence
+        if (!sentences.some(s => s.id === state.progress.sentenceId) && sentences.length > 0) {
+          state.progress.sentenceId = sentences[0].id;
+        }
+
+        // Update Header & Chapter Meta
+        document.getElementById('header-book-title').textContent = book.title;
+        document.getElementById('header-chapter-title').textContent = chapter.title;
+        document.getElementById('reader-book-meta').textContent = `${book.author || 'Classic Literature'}${book.year ? ' · ' + book.year : ''}`;
+        document.getElementById('reader-book-heading').textContent = book.title;
+        document.getElementById('reader-chapter-heading').textContent = chapter.title;
+
+        // Chapter navigation buttons
+        const chIdx = book.chapters.findIndex(c => c.id === chapter.id);
+        document.getElementById('btn-prev-chapter').disabled = chIdx <= 0;
+        document.getElementById('btn-next-chapter').disabled = chIdx >= book.chapters.length - 1;
+        document.getElementById('footer-chapter-indicator').textContent = `第 ${chIdx + 1} / ${book.chapters.length} 章`;
+
+        // Render paragraphs
+        const proseBody = document.getElementById('reader-prose-body');
+        let html = '';
+        (chapter.paragraphs || []).forEach(para => {
+          html += '<p>';
+          (para || []).forEach((sentence, idx) => {
+            const isSelected = sentence.id === state.progress.sentenceId;
+            const xrayClass = isSelected && ui.xrayEnabled ? ' xray-active' : '';
+            html += `<span class="sentence-unit${isSelected ? ' is-selected' : ''}${xrayClass}" data-sentence-id="${escapeHtml(sentence.id)}">${renderSentenceInnerHTML(sentence)}</span>`;
+            if (idx < para.length - 1) html += ' ';
+          });
+          html += '</p>';
+        });
+        proseBody.innerHTML = html;
+
+        updateProgressIndicators();
+        updateVocabBadge();
+      }
+
+      function updateProgressIndicators() {
+        const chapter = getCurrentChapter();
+        const sentences = getFlatSentences(chapter);
+        const total = sentences.length;
+        const studiedCount = sentences.filter(s => isSentenceStudied(s.id)).length;
+        const pct = total ? Math.round((studiedCount / total) * 100) : 0;
+
+        document.getElementById('reader-progress-pill').textContent = `已精读 ${studiedCount} / ${total} 句`;
+        document.getElementById('reader-progress-bar').style.width = `${pct}%`;
+
+        // Stats modal counts
+        const totalStudied = Object.keys(state.progress.studiedSentences || {}).length;
+        document.getElementById('stat-studied-sentences').textContent = totalStudied;
+        document.getElementById('stat-vocab-total').textContent = state.vocab.length;
+        const mins = Math.max(1, Math.floor((state.stats.studySeconds || 0) / 60));
+        document.getElementById('stat-study-minutes').textContent = state.stats.studySeconds < 60 ? `${state.stats.studySeconds}s` : `${mins}m`;
+      }
+
+      function updateVocabBadge() {
+        document.getElementById('vocab-count-badge').textContent = state.vocab.length;
+      }
+
+      function updateSentenceHighlightInDOM() {
+        document.querySelectorAll('.sentence-unit').forEach(el => {
+          const isSel = el.dataset.sentenceId === state.progress.sentenceId;
+          el.classList.toggle('is-selected', isSel);
+          el.classList.toggle('xray-active', isSel && ui.xrayEnabled);
+        });
+      }
+
+      function renderWorkbench() {
+        const sentences = getFlatSentences();
+        const sentence = getCurrentSentence();
+        const container = document.getElementById('workbench-content');
+
+        if (!sentence) {
+          container.innerHTML = `<div class="text-center py-12 text-xs theme-ink-muted">当前章节暂无句子数据</div>`;
+          return;
+        }
+
+        const idx = sentences.findIndex(s => s.id === sentence.id);
+        document.getElementById('wb-sentence-index').textContent = `第 ${idx + 1} / ${sentences.length} 句`;
+        document.getElementById('btn-prev-sentence').disabled = idx <= 0;
+        document.getElementById('btn-next-sentence').disabled = idx >= sentences.length - 1;
+
+        const studied = isSentenceStudied(sentence.id);
+        const btnStudied = document.getElementById('btn-mark-studied');
+        btnStudied.classList.toggle('theme-accent-soft', studied);
+        document.getElementById('wb-studied-label').textContent = studied ? '已精读' : '标记已读';
+
+        const syntax = sentence.syntax || {};
+        const core = syntax.core || {};
+        const components = syntax.components || [];
+        const nuance = sentence.nuance || {};
+        const keyItems = [
+          ...(sentence.phrases || []).map(p => ({ ...p, _kind: 'phrase' })),
+          ...(sentence.vocab || []).map(v => ({ ...v, _kind: 'vocab' }))
+        ];
+
+        container.innerHTML = `
+          <!-- 1. Audio Controls & Grammar X-Ray -->
+          <section class="p-3.5 rounded-xl theme-bg-card border theme-border space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button id="btn-wb-play" class="px-3 py-1.5 rounded-lg theme-accent-bg text-xs font-semibold flex items-center gap-1.5 hover:opacity-95 transition">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                <span>朗读整句 (R)</span>
+              </button>
+
+              <div class="flex items-center gap-1.5">
+                <!-- Speed 0.75x / 1.0x -->
+                <div class="theme-bg-panel p-0.5 rounded-lg border theme-border flex text-[11px]">
+                  <button data-rate="0.75" class="wb-rate-btn px-2 py-0.5 rounded-md font-medium ${state.settings.speechRate === 0.75 ? 'theme-bg-card theme-ink shadow-sm' : 'theme-ink-muted'}">0.75x</button>
+                  <button data-rate="1" class="wb-rate-btn px-2 py-0.5 rounded-md font-medium ${state.settings.speechRate === 1 ? 'theme-bg-card theme-ink shadow-sm' : 'theme-ink-muted'}">1.0x</button>
+                </div>
+
+                <!-- Loop Toggle -->
+                <button id="btn-wb-loop" class="px-2 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1 transition ${state.settings.speechLoop ? 'theme-accent-soft border-transparent' : 'theme-border theme-ink-muted btn-ghost'}" title="单句循环朗读">
+                  <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                  <span>循环</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Grammar X-Ray Switch -->
+            <div class="pt-2.5 border-t theme-border flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="scan-line" class="w-4 h-4 theme-accent"></i>
+                <div>
+                  <div class="text-xs font-semibold theme-ink">长难句主干透视 (Grammar X-Ray)</div>
+                  <div class="text-[11px] theme-ink-muted">在原文高亮主谓宾核心，弱化修饰从句</div>
+                </div>
+              </div>
+              <button id="btn-toggle-xray" role="switch" aria-checked="${ui.xrayEnabled}" class="relative w-10 h-5 rounded-full transition-colors shrink-0 ${ui.xrayEnabled ? 'theme-accent-bg' : 'theme-bg-subtle'}">
+                <span class="block w-4 h-4 rounded-full bg-white shadow transition-transform ${ui.xrayEnabled ? 'translate-x-5' : 'translate-x-0.5'}"></span>
+              </button>
+            </div>
+
+            ${ui.xrayEnabled ? `
+              <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                <span class="px-2 py-0.5 rounded font-medium" style="color:var(--xray-subject-ink);background:var(--xray-subject-bg);">主语 S</span>
+                <span class="px-2 py-0.5 rounded font-medium" style="color:var(--xray-verb-ink);background:var(--xray-verb-bg);">谓语 V</span>
+                <span class="px-2 py-0.5 rounded font-medium" style="color:var(--xray-object-ink);background:var(--xray-object-bg);">宾/表 O</span>
+                <span class="theme-ink-muted opacity-70">修饰语已弱化</span>
+              </div>
+            ` : ''}
+          </section>
+
+          <!-- 2. Idiomatic Translation with Anti-Spoiler Blur -->
+          <section class="p-3.5 rounded-xl theme-bg-card border theme-border space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold theme-ink flex items-center gap-1.5">
+                <i data-lucide="languages" class="w-3.5 h-3.5 theme-accent"></i>
+                <span>地道中文翻译</span>
+              </h3>
+              <span class="text-[10px] theme-ink-muted">${ui.translationRevealed ? '点击或按 Space 重新遮挡' : '防剧透模式'}</span>
+            </div>
+
+            <div id="wb-spoiler-box" class="spoiler-box rounded-lg p-3 theme-bg-panel-soft border theme-border ${ui.translationRevealed ? '' : 'is-blurred'}">
+              <p class="spoiler-text text-[14px] leading-relaxed theme-ink">${escapeHtml(sentence.zh || '暂无翻译')}</p>
+              <div class="spoiler-hint">
+                <span class="px-2.5 py-1 rounded-full theme-bg-card border theme-border shadow-sm text-[11px] font-medium theme-ink-secondary flex items-center gap-1.5">
+                  <i data-lucide="eye" class="w-3.5 h-3.5 theme-accent"></i>
+                  <span>点击或按 Space 键刮开翻译</span>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Syntax Breakdown (句型结构图解) -->
+          <section class="p-3.5 rounded-xl theme-bg-card border theme-border space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold theme-ink flex items-center gap-1.5">
+                <i data-lucide="git-branch" class="w-3.5 h-3.5 theme-accent"></i>
+                <span>句型结构图解</span>
+              </h3>
+            </div>
+
+            ${syntax.pattern ? `
+              <div class="text-[11px] px-2.5 py-1.5 rounded-lg theme-accent-soft font-medium leading-snug">
+                ${escapeHtml(syntax.pattern)}
+              </div>
+            ` : ''}
+
+            <!-- Core S-V-O Skeleton -->
+            <div class="grid grid-cols-1 gap-2">
+              <div class="p-2.5 rounded-lg theme-bg-panel border theme-border flex items-start gap-2.5">
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 mt-0.5" style="color:var(--xray-subject-ink);background:var(--xray-subject-bg);">主语</span>
+                <span class="text-xs theme-ink leading-relaxed" style="font-family:var(--font-serif-en);">${escapeHtml(core.subject || '—')}</span>
+              </div>
+              <div class="p-2.5 rounded-lg theme-bg-panel border theme-border flex items-start gap-2.5">
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 mt-0.5" style="color:var(--xray-verb-ink);background:var(--xray-verb-bg);">谓语</span>
+                <span class="text-xs theme-ink leading-relaxed" style="font-family:var(--font-serif-en);">${escapeHtml(core.verb || '—')}</span>
+              </div>
+              <div class="p-2.5 rounded-lg theme-bg-panel border theme-border flex items-start gap-2.5">
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 mt-0.5" style="color:var(--xray-object-ink);background:var(--xray-object-bg);">宾/表</span>
+                <span class="text-xs theme-ink leading-relaxed" style="font-family:var(--font-serif-en);">${escapeHtml(core.object || '—')}</span>
+              </div>
+            </div>
+
+            <!-- Modifying Components -->
+            ${components.length ? `
+              <div class="space-y-2 pt-1">
+                <div class="text-[11px] font-medium theme-ink-muted">修饰成分与复杂结构拆解</div>
+                ${components.map(c => `
+                  <div class="p-2.5 rounded-lg border theme-border bg-transparent space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-[10px] px-1.5 py-0.5 rounded theme-bg-subtle theme-ink-secondary font-semibold">${escapeHtml(c.tag || '结构')}</span>
+                      <span class="text-xs font-medium theme-ink italic" style="font-family:var(--font-serif-en);">${escapeHtml(c.text || '')}</span>
+                    </div>
+                    <p class="text-xs theme-ink-secondary leading-relaxed">${escapeHtml(c.desc || '')}</p>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </section>
+
+          <!-- 4. Comprehension & Nuance (阅读理解与赏析) -->
+          <section class="p-3.5 rounded-xl theme-bg-card border theme-border space-y-2.5">
+            <h3 class="text-xs font-semibold theme-ink flex items-center gap-1.5">
+              <i data-lucide="feather" class="w-3.5 h-3.5 theme-accent"></i>
+              <span>阅读理解与文学赏析</span>
+            </h3>
+            <div class="space-y-2 text-xs leading-relaxed">
+              ${nuance.subtext ? `
+                <div class="p-2.5 rounded-lg theme-bg-panel-soft">
+                  <span class="font-semibold theme-accent">潜台词：</span>
+                  <span class="theme-ink-secondary">${escapeHtml(nuance.subtext)}</span>
+                </div>
+              ` : ''}
+              ${nuance.rhetoric ? `
+                <div class="p-2.5 rounded-lg theme-bg-panel-soft">
+                  <span class="font-semibold theme-accent">修辞笔法：</span>
+                  <span class="theme-ink-secondary">${escapeHtml(nuance.rhetoric)}</span>
+                </div>
+              ` : ''}
+              ${nuance.tone ? `
+                <div class="p-2.5 rounded-lg theme-bg-panel-soft">
+                  <span class="font-semibold theme-accent">情感色彩：</span>
+                  <span class="theme-ink-secondary">${escapeHtml(nuance.tone)}</span>
+                </div>
+              ` : ''}
+              ${nuance.cohesion ? `
+                <div class="p-2.5 rounded-lg theme-bg-panel-soft">
+                  <span class="font-semibold theme-accent">上下文衔接：</span>
+                  <span class="theme-ink-secondary">${escapeHtml(nuance.cohesion)}</span>
+                </div>
+              ` : ''}
+            </div>
+          </section>
+
+          <!-- 5. Key Vocabulary & Phrases in Sentence -->
+          ${keyItems.length ? `
+            <section class="p-3.5 rounded-xl theme-bg-card border theme-border space-y-2.5">
+              <h3 class="text-xs font-semibold theme-ink flex items-center gap-1.5">
+                <i data-lucide="book-marked" class="w-3.5 h-3.5 theme-accent"></i>
+                <span>本句核心词汇与短语</span>
+              </h3>
+              <div class="flex flex-wrap gap-1.5">
+                ${keyItems.map(item => {
+                  const saved = isWordSaved(item.lemma || item.text);
+                  const badgeStyle = item._kind === 'phrase'
+                    ? 'border-dashed'
+                    : (item.level === 'rare' ? 'theme-accent-soft border-transparent' : '');
+                  return `
+                    <button class="wb-vocab-chip px-2.5 py-1 rounded-lg border theme-border text-xs flex items-center gap-1.5 btn-panel-hover ${badgeStyle}" data-chip-kind="${item._kind}" data-chip-key="${escapeHtml(item.text)}" data-sentence-id="${escapeHtml(sentence.id)}">
+                      <span class="font-medium" style="font-family:var(--font-serif-en);">${escapeHtml(item.text)}</span>
+                      <span class="text-[10px] theme-ink-muted">${escapeHtml(item.meaning || '')}</span>
+                      ${saved ? '<i data-lucide="bookmark-check" class="w-3 h-3 theme-accent"></i>' : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          ` : ''}
+        `;
+
+        // Bind workbench dynamic events
+        document.getElementById('btn-wb-play').addEventListener('click', toggleSpeakCurrentSentence);
+        document.querySelectorAll('.wb-rate-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.settings.speechRate = Number(btn.dataset.rate);
+            saveState();
+            renderWorkbench();
+            if (ui.isSpeaking) {
+              stopSpeech();
+              toggleSpeakCurrentSentence();
+            }
+          });
+        });
+        document.getElementById('btn-wb-loop').addEventListener('click', () => {
+          state.settings.speechLoop = !state.settings.speechLoop;
+          saveState();
+          renderWorkbench();
+          showToast(state.settings.speechLoop ? '已开启单句循环朗读' : '已关闭单句循环');
+        });
+        document.getElementById('btn-toggle-xray').addEventListener('click', () => {
+          ui.xrayEnabled = !ui.xrayEnabled;
+          updateSentenceHighlightInDOM();
+          renderWorkbench();
+        });
+        document.getElementById('wb-spoiler-box').addEventListener('click', toggleTranslationReveal);
+
+        container.querySelectorAll('.wb-vocab-chip').forEach(chip => {
+          chip.addEventListener('click', e => {
+            e.stopPropagation();
+            openWordPopoverForToken(chip, chip.dataset.sentenceId, chip.dataset.chipKind, chip.dataset.chipKey);
+          });
+        });
+
+        updateSpeechPlayButtonUI();
+        refreshIcons();
+      }
+
+      /* ---------------------------------------------------------
+         8. WORD / PHRASE POPOVER
+         --------------------------------------------------------- */
+      function lookupTokenInfo(sentence, tokenType, tokenKey) {
+        const keyLower = tokenKey.toLowerCase();
+        if (tokenType === 'phrase') {
+          const found = (sentence.phrases || []).find(p => (p.text || '').toLowerCase() === keyLower);
+          if (found) return { ...found, isPhrase: true };
+        }
+        if (tokenType === 'vocab') {
+          const found = (sentence.vocab || []).find(v => (v.text || '').toLowerCase() === keyLower);
+          if (found) return { ...found, isPhrase: false };
+        }
+        // Fallback: also check vocab/phrases just in case, else construct clean base word entry
+        const anyVocab = (sentence.vocab || []).find(v => (v.text || '').toLowerCase() === keyLower);
+        if (anyVocab) return { ...anyVocab, isPhrase: false };
+        return {
+          text: tokenKey,
+          lemma: tokenKey.toLowerCase(),
+          ipa: '',
+          pos: 'word',
+          level: 'core',
+          cefr: '',
+          meaning: '基础常用词（点击下方按钮可发音或加入语境生词本）',
+          note: '该词在当前句中属于常规基础词汇，未特别标注生僻释义；收藏后将自动附带当前英文原句与中文翻译。',
+          isPhrase: false,
+          isPlainFallback: true
+        };
+      }
+
+      function openWordPopoverForToken(anchorEl, sentenceId, tokenType, tokenKey) {
+        const sentences = getFlatSentences();
+        const sentence = sentences.find(s => s.id === sentenceId);
+        if (!sentence) return;
+
+        const info = lookupTokenInfo(sentence, tokenType, tokenKey);
+        const saved = isWordSaved(info.lemma || info.text);
+        const popover = document.getElementById('word-popover');
+
+        const levelLabel = info.isPhrase
+          ? '固定短语'
+          : (info.level === 'rare' ? '生僻词 Rare' : (info.level === 'advanced' ? '核心进阶 Advanced' : '基础词'));
+
+        popover.innerHTML = `
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-baseline gap-1.5">
+                <span class="text-lg font-semibold theme-ink leading-tight" style="font-family:var(--font-serif-en);">${escapeHtml(info.text)}</span>
+                ${info.lemma && info.lemma.toLowerCase() !== info.text.toLowerCase() ? `<span class="text-xs theme-ink-muted">原形: ${escapeHtml(info.lemma)}</span>` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                ${info.pos ? `<span class="text-[11px] font-mono italic theme-accent font-semibold">${escapeHtml(info.pos)}</span>` : ''}
+                ${info.ipa ? `<span class="text-xs font-mono theme-ink-secondary">${escapeHtml(info.ipa)}</span>` : ''}
+                <span class="text-[10px] px-1.5 py-0.5 rounded theme-bg-panel border theme-border theme-ink-secondary">${escapeHtml(levelLabel)}${info.cefr ? ' · ' + escapeHtml(info.cefr) : ''}</span>
+              </div>
+            </div>
+            <button id="btn-close-popover" class="w-6 h-6 rounded-md flex items-center justify-center theme-ink-muted btn-ghost shrink-0">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Pronunciation US / UK -->
+          <div class="flex items-center gap-1.5 mb-3">
+            <button id="btn-pop-speak-us" class="px-2.5 py-1 rounded-lg theme-bg-panel border theme-border text-[11px] font-medium theme-ink-secondary btn-accent-hover flex items-center gap-1">
+              <i data-lucide="volume-2" class="w-3 h-3"></i>
+              <span>美音 US</span>
+            </button>
+            <button id="btn-pop-speak-uk" class="px-2.5 py-1 rounded-lg theme-bg-panel border theme-border text-[11px] font-medium theme-ink-secondary btn-accent-hover flex items-center gap-1">
+              <i data-lucide="volume-2" class="w-3 h-3"></i>
+              <span>英音 UK</span>
+            </button>
+          </div>
+
+          <!-- Contextual Meaning -->
+          <div class="mb-2.5">
+            <div class="text-[11px] theme-ink-muted mb-0.5">当前语境释义</div>
+            <div class="text-sm font-medium theme-ink leading-snug">${escapeHtml(info.meaning)}</div>
+          </div>
+
+          ${info.note ? `
+            <div class="p-2.5 rounded-lg theme-bg-panel text-xs theme-ink-secondary leading-relaxed mb-3">
+              ${escapeHtml(info.note)}
+            </div>
+          ` : ''}
+
+          <!-- Actions -->
+          <div class="flex items-center justify-between gap-2 pt-2 border-t theme-border">
+            <button id="btn-pop-toggle-save" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${saved ? 'theme-accent-soft' : 'theme-accent-bg hover:opacity-95'}">
+              <i data-lucide="${saved ? 'bookmark-check' : 'bookmark-plus'}" class="w-3.5 h-3.5"></i>
+              <span>${saved ? '已加入生词本' : '+ 加入生词本'}</span>
+            </button>
+            <button id="btn-pop-inspect-sentence" class="py-1.5 px-2.5 rounded-lg border theme-border text-xs font-medium theme-ink-secondary btn-panel-hover" title="在精读工作台解析此句">
+              整句精读
+            </button>
+          </div>
+        `;
+
+        // Position Popover cleanly inside viewport
+        popover.classList.remove('is-hidden');
+        ui.popoverOpen = true;
+        refreshIcons();
+
+        const rect = anchorEl.getBoundingClientRect();
+        const popRect = popover.getBoundingClientRect();
+        const margin = 12;
+
+        let top = rect.bottom + 8;
+        if (top + popRect.height > window.innerHeight - margin) {
+          top = Math.max(margin, rect.top - popRect.height - 8);
+        }
+        let left = rect.left + rect.width / 2 - popRect.width / 2;
+        left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
+
+        popover.style.top = `${top}px`;
+        popover.style.left = `${left}px`;
+
+        // Bind Popover Events
+        document.getElementById('btn-close-popover').addEventListener('click', closeWordPopover);
+        document.getElementById('btn-pop-speak-us').addEventListener('click', () => {
+          speakText(info.text, { accent: 'en-US', rate: 0.95 });
+        });
+        document.getElementById('btn-pop-speak-uk').addEventListener('click', () => {
+          speakText(info.text, { accent: 'en-GB', rate: 0.95 });
+        });
+        document.getElementById('btn-pop-toggle-save').addEventListener('click', () => {
+          toggleSaveVocab(info, sentence);
+          // Re-render popover button state immediately
+          openWordPopoverForToken(anchorEl, sentenceId, tokenType, tokenKey);
+        });
+        document.getElementById('btn-pop-inspect-sentence').addEventListener('click', () => {
+          closeWordPopover();
+          selectSentence(sentence.id, { openMobileSheet: true });
+        });
+      }
+
+      function closeWordPopover() {
+        const popover = document.getElementById('word-popover');
+        popover.classList.add('is-hidden');
+        ui.popoverOpen = false;
+      }
+
+      function toggleSaveVocab(info, sentence) {
+        const book = getCurrentBook();
+        const chapter = getCurrentChapter();
+        const existingIdx = findSavedVocabIndex(info.text, info.lemma);
+
+        if (existingIdx !== -1) {
+          state.vocab.splice(existingIdx, 1);
+          showToast(`已从生词本移除「${info.text}」`);
+        } else {
+          state.vocab.unshift({
+            id: `v-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            word: info.text,
+            lemma: info.lemma || info.text,
+            ipa: info.ipa || '',
+            pos: info.pos || '',
+            level: info.level || 'core',
+            meaning: info.isPlainFallback ? '（请结合原句语境记忆）' : (info.meaning || ''),
+            note: info.isPlainFallback ? '' : (info.note || ''),
+            sentenceId: sentence.id,
+            sentenceEn: sentence.en,
+            sentenceZh: sentence.zh || '',
+            bookId: book.id,
+            bookTitle: book.title,
+            chapterId: chapter.id,
+            chapterTitle: chapter.title,
+            savedAt: new Date().toISOString()
+          });
+          showToast(`已收藏「${info.text}」并附带当前原句语境`);
+        }
+
+        saveState();
+        updateVocabBadge();
+        updateProgressIndicators();
+        renderReader();
+        renderWorkbench();
+      }
+
+      /* ---------------------------------------------------------
+         9. READING MODE SWITCHING WITH PIXEL-LOCKED SCROLL
+         --------------------------------------------------------- */
+      function switchReadingMode(newMode) {
+        if (!['original', 'rare', 'intensive'].includes(newMode) || state.settings.mode === newMode) return;
+
+        const scrollEl = document.getElementById('reader-scroll');
+        const scrollRect = scrollEl.getBoundingClientRect();
+        const sentenceEls = Array.from(document.querySelectorAll('.sentence-unit'));
+
+        // Find first sentence visible in reading viewport
+        let anchorEl = null;
+        let anchorOffset = 0;
+        for (const el of sentenceEls) {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > scrollRect.top + 8) {
+            anchorEl = el;
+            anchorOffset = r.top - scrollRect.top;
+            break;
+          }
+        }
+
+        state.settings.mode = newMode;
+        saveState();
+        applyThemeAndTypography();
+
+        // Restore exact visual position of the anchored sentence
+        if (anchorEl) {
+          const newTop = anchorEl.getBoundingClientRect().top - scrollRect.top;
+          const delta = newTop - anchorOffset;
+          if (Math.abs(delta) > 0.5) {
+            scrollEl.scrollTop += delta;
+          }
+        }
+      }
+
+      /* ---------------------------------------------------------
+         10. SENTENCE SELECTION, NAVIGATION & MOBILE BOTTOM SHEET
+         --------------------------------------------------------- */
+      function selectSentence(sentenceId, options = {}) {
+        const { scrollIntoView = false, openMobileSheet = false } = options;
+        const sentences = getFlatSentences();
+        if (!sentences.some(s => s.id === sentenceId)) return;
+
+        const changed = state.progress.sentenceId !== sentenceId;
+        state.progress.sentenceId = sentenceId;
+
+        if (changed) {
+          stopSpeech();
+          ui.translationRevealed = false;
+        }
+
+        // Automatically mark as studied when user actively inspects
+        const book = getCurrentBook();
+        const chapter = getCurrentChapter();
+        state.progress.studiedSentences[getSentenceStudyKey(book.id, chapter.id, sentenceId)] = true;
+
+        saveState();
+        updateSentenceHighlightInDOM();
+        updateProgressIndicators();
+        renderWorkbench();
+
+        if (scrollIntoView) {
+          const el = document.querySelector(`.sentence-unit[data-sentence-id="${CSS.escape(sentenceId)}"]`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        if (openMobileSheet && window.innerWidth < 1024) {
+          openMobileBottomSheet();
+        }
+      }
+
+      function stepSentence(delta) {
+        const sentences = getFlatSentences();
+        if (!sentences.length) return;
+        const curIdx = sentences.findIndex(s => s.id === state.progress.sentenceId);
+        const nextIdx = Math.max(0, Math.min(sentences.length - 1, curIdx + delta));
+        if (nextIdx !== curIdx) {
+          selectSentence(sentences[nextIdx].id, { scrollIntoView: true });
+        }
+      }
+
+      function toggleTranslationReveal() {
+        ui.translationRevealed = !ui.translationRevealed;
+        const box = document.getElementById('wb-spoiler-box');
+        if (box) {
+          box.classList.toggle('is-blurred', !ui.translationRevealed);
+        }
+      }
+
+      function openMobileBottomSheet() {
+        const panel = document.getElementById('workbench-panel');
+        const backdrop = document.getElementById('mobile-sheet-backdrop');
+        panel.classList.add('mobile-open');
+        backdrop.classList.remove('hidden');
+        ui.mobileSheetOpen = true;
+      }
+
+      function closeMobileBottomSheet() {
+        const panel = document.getElementById('workbench-panel');
+        const backdrop = document.getElementById('mobile-sheet-backdrop');
+        panel.classList.remove('mobile-open');
+        backdrop.classList.add('hidden');
+        ui.mobileSheetOpen = false;
+      }
+
+      /* ---------------------------------------------------------
+         11. BOOKSHELF, IMPORT & AI PROMPT MODAL LOGIC
+         --------------------------------------------------------- */
+      function renderLibraryModal() {
+        const list = document.getElementById('library-list');
+        list.innerHTML = state.books.map(book => {
+          const isCurBook = book.id === state.progress.bookId;
+          const totalSents = book.chapters.reduce((acc, ch) => acc + getFlatSentences(ch).length, 0);
+          const studiedSents = book.chapters.reduce((acc, ch) => {
+            return acc + getFlatSentences(ch).filter(s => state.progress.studiedSentences[getSentenceStudyKey(book.id, ch.id, s.id)]).length;
+          }, 0);
+          const pct = totalSents ? Math.round((studiedSents / totalSents) * 100) : 0;
+
+          return `
+            <div class="p-4 rounded-xl theme-bg-panel border ${isCurBook ? 'border-amber-700/40' : 'theme-border'} space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-base font-semibold theme-ink" style="font-family:var(--font-serif-en);">${escapeHtml(book.title)}</h3>
+                    ${book.isDemo ? '<span class="text-[10px] px-1.5 py-0.5 rounded theme-accent-soft font-medium">内置经典范例</span>' : ''}
+                    ${isCurBook ? '<span class="text-[10px] px-1.5 py-0.5 rounded theme-bg-card border theme-border theme-ink-secondary">当前在读</span>' : ''}
+                  </div>
+                  <div class="text-xs theme-ink-muted mt-0.5">${escapeHtml(book.author || '未知作者')}${book.year ? ' · ' + escapeHtml(book.year) : ''} · 共 ${book.chapters.length} 章 · ${totalSents} 句</div>
+                </div>
+                ${!book.isDemo ? `
+                  <button data-delete-book="${escapeHtml(book.id)}" class="p-1.5 rounded-lg text-xs theme-ink-muted hover:text-red-600 hover:bg-red-500/10 transition" title="删除此书">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                ` : ''}
+              </div>
+
+              <!-- Progress Bar -->
+              <div class="flex items-center gap-2.5">
+                <div class="flex-1 h-1.5 rounded-full theme-bg-subtle overflow-hidden">
+                  <div class="h-full rounded-full" style="width:${pct}%;background:var(--accent);"></div>
+                </div>
+                <span class="text-[11px] theme-ink-muted shrink-0">${pct}% (${studiedSents}/${totalSents})</span>
+              </div>
+
+              <!-- Chapters -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                ${book.chapters.map((ch, idx) => {
+                  const active = isCurBook && ch.id === state.progress.chapterId;
+                  return `
+                    <button data-open-book="${escapeHtml(book.id)}" data-open-chapter="${escapeHtml(ch.id)}" class="text-left px-3 py-2 rounded-lg border text-xs transition flex items-center justify-between gap-2 ${active ? 'theme-accent-soft border-transparent font-semibold' : 'theme-bg-card theme-border theme-ink-secondary btn-ghost'}">
+                      <span class="truncate">${idx + 1}. ${escapeHtml(ch.title)}</span>
+                      <span class="text-[10px] opacity-70 shrink-0">${getFlatSentences(ch).length}句</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        list.querySelectorAll('[data-open-book]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openBookChapter(btn.dataset.openBook, btn.dataset.openChapter);
+            closeModal('modal-library');
+          });
+        });
+
+        list.querySelectorAll('[data-delete-book]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const bid = btn.dataset.deleteBook;
+            if (!confirm('确定从本地书架删除这本书吗？（已收藏的生词仍会保留在生词本中）')) return;
+            state.books = state.books.filter(b => b.id !== bid);
+            if (state.progress.bookId === bid) {
+              state.progress.bookId = state.books[0].id;
+              state.progress.chapterId = state.books[0].chapters[0].id;
+              state.progress.sentenceId = getFlatSentences(state.books[0].chapters[0])[0]?.id || '';
+            }
+            saveState();
+            renderLibraryModal();
+            renderReader();
+            renderWorkbench();
+            showToast('已删除书籍');
+          });
+        });
+
+        refreshIcons();
+      }
+
+      function openBookChapter(bookId, chapterId, targetSentenceId = null) {
+        const book = state.books.find(b => b.id === bookId);
+        if (!book) return;
+        const ch = book.chapters.find(c => c.id === chapterId) || book.chapters[0];
+        const sents = getFlatSentences(ch);
+        state.progress.bookId = book.id;
+        state.progress.chapterId = ch.id;
+        state.progress.sentenceId = targetSentenceId && sents.some(s => s.id === targetSentenceId)
+          ? targetSentenceId
+          : (sents[0]?.id || '');
+        ui.translationRevealed = false;
+        ui.xrayEnabled = false;
+        stopSpeech();
+        saveState();
+        renderReader();
+        renderWorkbench();
+        document.getElementById('reader-scroll').scrollTop = 0;
+
+        if (targetSentenceId) {
+          setTimeout(() => {
+            const el = document.querySelector(`.sentence-unit[data-sentence-id="${CSS.escape(targetSentenceId)}"]`);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 80);
+        }
+      }
+
+      function normalizeImportedJson(rawObj) {
+        // Supports full book: { title, author, chapters: [...] }
+        // OR single chapter: { title, paragraphs: [...] }
+        const sanitizeChapter = (ch, idx) => {
+          if (!Array.isArray(ch.paragraphs) || !ch.paragraphs.length) {
+            throw new Error(`第 ${idx + 1} 章缺少有效的 paragraphs 二维数组`);
+          }
+          let sCounter = 1;
+          const paragraphs = ch.paragraphs.map(para => {
+            const arr = Array.isArray(para) ? para : [para];
+            return arr.map(s => {
+              if (!s || typeof s.en !== 'string' || !s.en.trim()) {
+                throw new Error('存在缺少 en 英文原句字段的句子对象');
+              }
+              return {
+                id: s.id || `s${sCounter++}`,
+                en: s.en.trim(),
+                zh: s.zh || '',
+                vocab: Array.isArray(s.vocab) ? s.vocab : [],
+                phrases: Array.isArray(s.phrases) ? s.phrases : [],
+                xray: Array.isArray(s.xray) ? s.xray : [],
+                syntax: s.syntax || {},
+                nuance: s.nuance || {}
+              };
+            });
+          });
+          return {
+            id: ch.id || `ch-${Date.now()}-${idx + 1}`,
+            title: ch.title || `Chapter ${idx + 1}`,
+            paragraphs
+          };
+        };
+
+        if (Array.isArray(rawObj.chapters) && rawObj.chapters.length > 0) {
+          return {
+            type: 'book',
+            book: {
+              id: `book-${Date.now()}`,
+              title: rawObj.title || 'Untitled Book',
+              author: rawObj.author || 'Imported Author',
+              year: rawObj.year || '',
+              isDemo: false,
+              chapters: rawObj.chapters.map(sanitizeChapter)
+            }
+          };
+        }
+
+        if (Array.isArray(rawObj.paragraphs) && rawObj.paragraphs.length > 0) {
+          return {
+            type: 'chapter',
+            chapter: sanitizeChapter(rawObj, 0)
+          };
+        }
+
+        throw new Error('JSON 必须包含 chapters 数组（整本书）或 paragraphs 二维数组（单章节）');
+      }
+
+      function handleImportBookSubmit() {
+        const textarea = document.getElementById('textarea-import-json');
+        const errBox = document.getElementById('import-error-msg');
+        const appendMode = document.getElementById('checkbox-append-chapter').checked;
+        errBox.classList.add('hidden');
+
+        let text = textarea.value.trim();
+        if (!text) {
+          errBox.textContent = '请先粘贴 JSON 数据或上传 .json 文件。';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        // Strip optional ```json ... ``` markdown fences
+        text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
+        try {
+          const parsed = JSON.parse(text);
+          const normalized = normalizeImportedJson(parsed);
+
+          if (normalized.type === 'book') {
+            state.books.unshift(normalized.book);
+            saveState();
+            openBookChapter(normalized.book.id, normalized.book.chapters[0].id);
+            showToast(`已成功导入书籍《${normalized.book.title}》`);
+          } else {
+            if (appendMode) {
+              const curBook = getCurrentBook();
+              curBook.chapters.push(normalized.chapter);
+              saveState();
+              openBookChapter(curBook.id, normalized.chapter.id);
+              showToast(`已追加新章节到《${curBook.title}》`);
+            } else {
+              const newBook = {
+                id: `book-${Date.now()}`,
+                title: normalized.chapter.title || 'Imported Reading',
+                author: 'Custom Import',
+                year: new Date().getFullYear().toString(),
+                isDemo: false,
+                chapters: [normalized.chapter]
+              };
+              state.books.unshift(newBook);
+              saveState();
+              openBookChapter(newBook.id, normalized.chapter.id);
+              showToast(`已导入新精读文章《${newBook.title}》`);
+            }
+          }
+
+          textarea.value = '';
+          closeModal('modal-import');
+        } catch (err) {
+          errBox.textContent = `JSON 解析失败：${err.message}`;
+          errBox.classList.remove('hidden');
+        }
+      }
+
+      function copyTextToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text);
+        }
+        return new Promise((resolve, reject) => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            resolve();
+          } catch (e) {
+            reject(e);
+          } finally {
+            ta.remove();
+          }
+        });
+      }
+
+      /* ---------------------------------------------------------
+         12. CONTEXT-AWARE VOCABULARY MODAL & ANKI CSV EXPORT
+         --------------------------------------------------------- */
+      function renderVocabModal() {
+        const bookFilter = document.getElementById('vocab-filter-book');
+        const currentBookFilterVal = bookFilter.value || 'all';
+        const bookTitles = [...new Set(state.vocab.map(v => v.bookTitle).filter(Boolean))];
+        bookFilter.innerHTML = `<option value="all">全部书籍</option>` +
+          bookTitles.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+        if (bookTitles.includes(currentBookFilterVal)) bookFilter.value = currentBookFilterVal;
+
+        const searchQ = (document.getElementById('vocab-search').value || '').trim().toLowerCase();
+        const timeFilter = document.getElementById('vocab-filter-time').value;
+        const now = Date.now();
+
+        const filtered = state.vocab.filter(v => {
+          if (bookFilter.value !== 'all' && v.bookTitle !== bookFilter.value) return false;
+          if (timeFilter === 'today') {
+            const d = new Date(v.savedAt);
+            const today = new Date();
+            if (d.toDateString() !== today.toDateString()) return false;
+          } else if (timeFilter === 'week') {
+            if (now - new Date(v.savedAt).getTime() > 7 * 86400 * 1000) return false;
+          }
+          if (searchQ) {
+            const hay = `${v.word} ${v.lemma} ${v.meaning} ${v.sentenceEn} ${v.sentenceZh}`.toLowerCase();
+            if (!hay.includes(searchQ)) return false;
+          }
+          return true;
+        });
+
+        document.getElementById('vocab-modal-count').textContent = `${filtered.length} / ${state.vocab.length} 词`;
+        const selfTestBtn = document.getElementById('btn-vocab-selftest');
+        selfTestBtn.classList.toggle('theme-accent-soft', ui.vocabSelfTest);
+        selfTestBtn.classList.toggle('border-transparent', ui.vocabSelfTest);
+
+        const listEl = document.getElementById('vocab-list');
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="text-center py-14 space-y-2">
+              <div class="w-10 h-10 rounded-full theme-bg-panel mx-auto flex items-center justify-center theme-ink-muted">
+                <i data-lucide="bookmark" class="w-5 h-5"></i>
+              </div>
+              <div class="text-sm font-medium theme-ink-secondary">${state.vocab.length ? '没有匹配的生词记录' : '生词本还是空的'}</div>
+              <p class="text-xs theme-ink-muted">阅读时点击任意英文单词或短语，即可附带原句语境一键收藏。</p>
+            </div>
+          `;
+          refreshIcons();
+          return;
+        }
+
+        const highlightWordInSentence = (sent, word) => {
+          if (!sent || !word) return escapeHtml(sent || '');
+          const escapedSent = escapeHtml(sent);
+          const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const re = new RegExp(`(${escapedWord})`, 'ig');
+          return escapedSent.replace(re, '<mark class="px-1 rounded theme-accent-soft font-semibold">$1</mark>');
+        };
+
+        listEl.innerHTML = filtered.map(item => {
+          const dateStr = item.savedAt ? new Date(item.savedAt).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' }) : '';
+          const blurClass = ui.vocabSelfTest ? 'vocab-blur' : '';
+          return `
+            <div class="p-4 rounded-xl theme-bg-panel border theme-border space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-baseline gap-2">
+                  <span class="text-base font-semibold theme-ink" style="font-family:var(--font-serif-en);">${escapeHtml(item.word)}</span>
+                  ${item.lemma && item.lemma.toLowerCase() !== item.word.toLowerCase() ? `<span class="text-xs theme-ink-muted">(${escapeHtml(item.lemma)})</span>` : ''}
+                  ${item.pos ? `<span class="text-xs font-mono italic theme-accent">${escapeHtml(item.pos)}</span>` : ''}
+                  ${item.ipa ? `<span class="text-xs font-mono theme-ink-muted">${escapeHtml(item.ipa)}</span>` : ''}
+                  <button data-vocab-speak="${escapeHtml(item.word)}" class="w-6 h-6 rounded-md theme-bg-card border theme-border inline-flex items-center justify-center theme-ink-secondary btn-accent-hover" title="朗读单词">
+                    <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[11px] theme-ink-muted">${escapeHtml(dateStr)}</span>
+                  <button data-vocab-delete="${escapeHtml(item.id)}" class="w-6 h-6 rounded-md flex items-center justify-center theme-ink-muted hover:text-red-600 hover:bg-red-500/10" title="移除">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Meaning (supports Self-Test Blur) -->
+              <div class="vocab-peek-target text-sm font-medium theme-ink ${blurClass}" title="${ui.vocabSelfTest ? '点击偷看释义' : ''}">
+                ${escapeHtml(item.meaning)}
+                ${item.note ? `<span class="block text-xs font-normal theme-ink-secondary mt-1">${escapeHtml(item.note)}</span>` : ''}
+              </div>
+
+              <!-- Original Context Sentence -->
+              <div class="p-3 rounded-lg theme-bg-card border theme-border space-y-1.5">
+                <p class="text-xs leading-relaxed theme-ink" style="font-family:var(--font-serif-en);">${highlightWordInSentence(item.sentenceEn, item.word)}</p>
+                ${item.sentenceZh ? `<p class="vocab-peek-target text-xs theme-ink-secondary leading-relaxed ${blurClass}">${escapeHtml(item.sentenceZh)}</p>` : ''}
+                <div class="flex items-center justify-between pt-1 text-[11px] theme-ink-muted">
+                  <span class="truncate">${escapeHtml(item.bookTitle || '')} · ${escapeHtml(item.chapterTitle || '')}</span>
+                  <button data-vocab-jump-book="${escapeHtml(item.bookId)}" data-vocab-jump-chapter="${escapeHtml(item.chapterId)}" data-vocab-jump-sentence="${escapeHtml(item.sentenceId)}" class="theme-accent hover:underline shrink-0 ml-2">定位原句 →</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-vocab-speak]').forEach(btn => {
+          btn.addEventListener('click', () => speakText(btn.dataset.vocabSpeak, { accent: state.settings.accent }));
+        });
+        listEl.querySelectorAll('[data-vocab-delete]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.vocab = state.vocab.filter(v => v.id !== btn.dataset.vocabDelete);
+            saveState();
+            updateVocabBadge();
+            updateProgressIndicators();
+            renderVocabModal();
+            renderReader();
+            renderWorkbench();
+          });
+        });
+        listEl.querySelectorAll('.vocab-peek-target').forEach(el => {
+          el.addEventListener('click', () => {
+            if (ui.vocabSelfTest) el.classList.toggle('is-peeked');
+          });
+        });
+        listEl.querySelectorAll('[data-vocab-jump-sentence]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const { vocabJumpBook, vocabJumpChapter, vocabJumpSentence } = btn.dataset;
+            if (state.books.some(b => b.id === vocabJumpBook)) {
+              closeModal('modal-vocab');
+              openBookChapter(vocabJumpBook, vocabJumpChapter, vocabJumpSentence);
+            } else {
+              showToast('该生词所属书籍已被删除', 'error');
+            }
+          });
+        });
+
+        refreshIcons();
+      }
+
+      function exportVocabToCSV() {
+        if (!state.vocab.length) {
+          showToast('生词本为空，暂无可导出的单词', 'error');
+          return;
+        }
+        const escCsv = val => `"${String(val || '').replace(/"/g, '""')}"`;
+        const headers = ['Word', 'Lemma', 'Phonetic', 'POS', 'Meaning', 'Note', 'Context Sentence', 'Translation', 'Book', 'Chapter', 'Saved Date'];
+        const rows = state.vocab.map(v => [
+          v.word, v.lemma, v.ipa, v.pos, v.meaning, v.note,
+          v.sentenceEn, v.sentenceZh, v.bookTitle, v.chapterTitle,
+          v.savedAt ? new Date(v.savedAt).toISOString().slice(0, 10) : ''
+        ].map(escCsv).join(','));
+
+        // Prefix UTF-8 BOM so Excel & Anki decode Chinese & IPA perfectly
+        const csvContent = '\uFEFF' + [headers.map(escCsv).join(','), ...rows].join('\r\n');
+        downloadFile(csvContent, `LexiFolio-Vocab-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
+        showToast(`已导出 ${state.vocab.length} 条语境生词到 CSV`);
+      }
+
+      /* ---------------------------------------------------------
+         13. FULL SITE BACKUP EXPORT & IMPORT (JSON)
+         --------------------------------------------------------- */
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportFullBackup() {
+        const payload = {
+          app: 'LexiFolio',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          data: state
+        };
+        downloadFile(
+          JSON.stringify(payload, null, 2),
+          `LexiFolio-Backup-${new Date().toISOString().slice(0, 10)}.json`,
+          'application/json;charset=utf-8'
+        );
+        showToast('全站备份包（JSON）已导出');
+      }
+
+      function importFullBackupFile(file) {
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const incoming = parsed.app === 'LexiFolio' && parsed.data ? parsed.data : parsed;
+            if (!Array.isArray(incoming.books) || !incoming.settings) {
+              throw new Error('不是有效的 LexiFolio 全站备份文件');
+            }
+            if (!confirm(`确认导入备份吗？将恢复 ${incoming.books.length} 本书、${(incoming.vocab || []).length} 个生词及全部阅读进度。`)) {
+              return;
+            }
+            state = {
+              books: incoming.books.length ? incoming.books : [deepClone(DEMO_BOOK)],
+              vocab: Array.isArray(incoming.vocab) ? incoming.vocab : [],
+              progress: Object.assign(deepClone(DEFAULT_STATE.progress), incoming.progress || {}),
+              settings: Object.assign(deepClone(DEFAULT_STATE.settings), incoming.settings || {}),
+              stats: Object.assign(deepClone(DEFAULT_STATE.stats), incoming.stats || {})
+            };
+            saveState();
+            applyThemeAndTypography();
+            renderReader();
+            renderWorkbench();
+            closeModal('modal-settings');
+            showToast('全站数据与进度已成功恢复！');
+          } catch (err) {
+            showToast(`恢复失败：${err.message}`, 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /* ---------------------------------------------------------
+         14. MODAL HELPERS
+         --------------------------------------------------------- */
+      function openModal(id) {
+        closeWordPopover();
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (id === 'modal-library') renderLibraryModal();
+        if (id === 'modal-vocab') renderVocabModal();
+        if (id === 'modal-settings') updateProgressIndicators();
+        refreshIcons();
+      }
+
+      function closeModal(id) {
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function getOpenModalId() {
+        for (const id of ['modal-vocab', 'modal-import', 'modal-library', 'modal-settings']) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) return id;
+        }
+        return null;
+      }
+
+      /* ---------------------------------------------------------
+         15. EVENT LISTENERS & KEYBOARD SHORTCUTS
+         --------------------------------------------------------- */
+      function bindEvents() {
+        // Segmented Reading Mode Switch
+        document.querySelectorAll('.segmented-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchReadingMode(btn.dataset.mode));
+        });
+
+        // Reader Click Delegation (Words, Phrases, Sentences)
+        const proseBody = document.getElementById('reader-prose-body');
+        proseBody.addEventListener('click', e => {
+          const trigger = e.target.closest('.sentence-trigger');
+          if (trigger) {
+            e.stopPropagation();
+            closeWordPopover();
+            selectSentence(trigger.dataset.inspectSentence, { openMobileSheet: true });
+            return;
+          }
+
+          const token = e.target.closest('.word-token, .phrase-token');
+          if (token) {
+            e.stopPropagation();
+            const sentId = token.dataset.sentenceId;
+            // On desktop, gently sync workbench to this sentence while keeping popover open
+            if (window.innerWidth >= 1024 && state.progress.sentenceId !== sentId) {
+              selectSentence(sentId, { openMobileSheet: false });
+            }
+            openWordPopoverForToken(token, sentId, token.dataset.tokenType, token.dataset.tokenKey);
+            return;
+          }
+
+          const sentenceEl = e.target.closest('.sentence-unit');
+          if (sentenceEl) {
+            closeWordPopover();
+            selectSentence(sentenceEl.dataset.sentenceId, { openMobileSheet: true });
+          }
+        });
+
+        // Close popover on outside click or reader scroll
+        document.addEventListener('click', e => {
+          if (!ui.popoverOpen) return;
+          const pop = document.getElementById('word-popover');
+          if (!pop.contains(e.target) && !e.target.closest('.word-token, .phrase-token, .wb-vocab-chip')) {
+            closeWordPopover();
+          }
+        });
+        document.getElementById('reader-scroll').addEventListener('scroll', () => {
+          if (ui.popoverOpen) closeWordPopover();
+        }, { passive: true });
+
+        // Workbench Navigation & Studied Toggle
+        document.getElementById('btn-prev-sentence').addEventListener('click', () => stepSentence(-1));
+        document.getElementById('btn-next-sentence').addEventListener('click', () => stepSentence(1));
+        document.getElementById('btn-mark-studied').addEventListener('click', () => {
+          const book = getCurrentBook();
+          const ch = getCurrentChapter();
+          const sent = getCurrentSentence();
+          if (!sent) return;
+          const key = getSentenceStudyKey(book.id, ch.id, sent.id);
+          if (state.progress.studiedSentences[key]) {
+            delete state.progress.studiedSentences[key];
+          } else {
+            state.progress.studiedSentences[key] = true;
+          }
+          saveState();
+          updateProgressIndicators();
+          renderWorkbench();
+        });
+
+        // Mobile Bottom Sheet Close
+        document.getElementById('btn-close-sheet').addEventListener('click', closeMobileBottomSheet);
+        document.getElementById('mobile-sheet-backdrop').addEventListener('click', closeMobileBottomSheet);
+
+        // Chapter Footer Nav
+        document.getElementById('btn-prev-chapter').addEventListener('click', () => {
+          const book = getCurrentBook();
+          const idx = book.chapters.findIndex(c => c.id === state.progress.chapterId);
+          if (idx > 0) openBookChapter(book.id, book.chapters[idx - 1].id);
+        });
+        document.getElementById('btn-next-chapter').addEventListener('click', () => {
+          const book = getCurrentBook();
+          const idx = book.chapters.findIndex(c => c.id === state.progress.chapterId);
+          if (idx < book.chapters.length - 1) openBookChapter(book.id, book.chapters[idx + 1].id);
+        });
+
+        // Header Modal Openers
+        document.getElementById('btn-open-library').addEventListener('click', () => openModal('modal-library'));
+        document.getElementById('btn-open-vocab').addEventListener('click', () => openModal('modal-vocab'));
+        document.getElementById('btn-open-import').addEventListener('click', () => openModal('modal-import'));
+        document.getElementById('btn-open-settings').addEventListener('click', () => openModal('modal-settings'));
+        document.getElementById('btn-library-to-import').addEventListener('click', () => {
+          closeModal('modal-library');
+          openModal('modal-import');
+        });
+
+        // Modal Close Buttons & Backdrop Click
+        document.querySelectorAll('[data-close-modal]').forEach(btn => {
+          btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+        });
+        ['modal-settings', 'modal-library', 'modal-import', 'modal-vocab'].forEach(id => {
+          const modal = document.getElementById(id);
+          modal.addEventListener('click', e => {
+            if (e.target === modal) closeModal(id);
+          });
+        });
+
+        // Settings Controls
+        document.querySelectorAll('.theme-choice-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.settings.theme = btn.dataset.themeChoice;
+            saveState();
+            applyThemeAndTypography();
+          });
+        });
+
+        document.getElementById('setting-fontsize').addEventListener('input', e => {
+          state.settings.fontSize = Number(e.target.value);
+          saveState();
+          applyThemeAndTypography();
+        });
+
+        document.getElementById('setting-lineheight').addEventListener('input', e => {
+          state.settings.lineHeight = Number(e.target.value);
+          saveState();
+          applyThemeAndTypography();
+        });
+
+        document.querySelectorAll('.accent-choice-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.settings.accent = btn.dataset.accentChoice;
+            saveState();
+            applyThemeAndTypography();
+            showToast(state.settings.accent === 'en-US' ? '已切换为美式发音 (US)' : '已切换为英式发音 (UK)');
+          });
+        });
+
+        document.getElementById('setting-show-saved').addEventListener('change', e => {
+          state.settings.showSavedMarks = e.target.checked;
+          saveState();
+          applyThemeAndTypography();
+        });
+
+        // Backup Export / Import
+        document.getElementById('btn-export-backup').addEventListener('click', exportFullBackup);
+        document.getElementById('input-import-backup').addEventListener('change', e => {
+          if (e.target.files && e.target.files[0]) {
+            importFullBackupFile(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+
+        // AI Prompt Copy & Preview
+        document.getElementById('ai-prompt-preview').textContent = AI_PROMPT_TEMPLATE;
+        document.getElementById('btn-copy-ai-prompt').addEventListener('click', () => {
+          copyTextToClipboard(AI_PROMPT_TEMPLATE)
+            .then(() => showToast('AI 精读解析 Prompt 已复制到剪贴板'))
+            .catch(() => showToast('复制失败，请点击“查看 Prompt 内容”手动复制', 'error'));
+        });
+        document.getElementById('btn-toggle-prompt-preview').addEventListener('click', () => {
+          const pre = document.getElementById('ai-prompt-preview');
+          pre.classList.toggle('hidden');
+        });
+
+        // Import Book File & Submit
+        document.getElementById('input-import-book-file').addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            document.getElementById('textarea-import-json').value = ev.target.result;
+            showToast(`已载入文件 ${file.name}，点击“解析并加入书架”即可`);
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+        document.getElementById('btn-submit-import').addEventListener('click', handleImportBookSubmit);
+
+        // Vocab Modal Controls
+        document.getElementById('vocab-search').addEventListener('input', renderVocabModal);
+        document.getElementById('vocab-filter-book').addEventListener('change', renderVocabModal);
+        document.getElementById('vocab-filter-time').addEventListener('change', renderVocabModal);
+        document.getElementById('btn-vocab-selftest').addEventListener('click', () => {
+          ui.vocabSelfTest = !ui.vocabSelfTest;
+          renderVocabModal();
+        });
+        document.getElementById('btn-export-csv').addEventListener('click', exportVocabToCSV);
+
+        // Desktop Keyboard Shortcuts
+        document.addEventListener('keydown', e => {
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+          const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+
+          if (e.key === 'Escape') {
+            if (ui.popoverOpen) {
+              closeWordPopover();
+              return;
+            }
+            const openModalId = getOpenModalId();
+            if (openModalId) {
+              closeModal(openModalId);
+              return;
+            }
+            if (ui.mobileSheetOpen) {
+              closeMobileBottomSheet();
+              return;
+            }
+            return;
+          }
+
+          if (isTyping || getOpenModalId()) return;
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            stepSentence(-1);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            stepSentence(1);
+          } else if (e.code === 'Space') {
+            e.preventDefault();
+            toggleTranslationReveal();
+          } else if (e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+            toggleSpeakCurrentSentence();
+          }
+        });
+      }
+
+      /* ---------------------------------------------------------
+         16. STUDY TIMER & BOOTSTRAP
+         --------------------------------------------------------- */
+      function startStudyTimer() {
+        setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            state.stats.studySeconds = (state.stats.studySeconds || 0) + 15;
+            saveState();
+          }
+        }, 15000);
+      }
+
+      function init() {
+        initVoices();
+        applyThemeAndTypography();
+        renderReader();
+        renderWorkbench();
+        bindEvents();
+        startStudyTimer();
+        refreshIcons();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
